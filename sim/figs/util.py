@@ -20,7 +20,7 @@ PASTAS = {
     'comp':  '4_comparador',
     'thr':   '5_battery_threshold_control',
     'boost': '6_boost',
-    'int':   'integração',
+    'int':   '7_integracao',
 }
 
 
