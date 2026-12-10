@@ -1,0 +1,37 @@
+* Teste 4 (modulo cold_start = 3 celulas), DC, canto ff
+.lib "C:/Users/caean/EDA/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" ff
+.include "../../blocos/coldstart_blocos.spice"
+VBAT vbat 0 3.7
+VTRG trigger 0 0
+VIN vin_dc 0 0.6
+BL ctrl_low 0 V = (v(modo) > 0.5) ? v(vbat) : 0
+BH ctrl_high 0 V = (v(modo) > 0.5) ? v(vbat) : 0
+VMODO modo 0 1
+X1 vbat trigger ctrl_low ctrl_high vin_dc vdd cold_start
+RL vdd 0 12meg
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+* 4a: estado 0-0, varre VBAT
+dc VBAT 0 4.5 0.02
+let ib = -i(VBAT)
+wrdata ../dados/cs_t4a_ff.txt v(vdd) ib v(x1.vs) v(x1.vg)
+* 4b: estado 0-0, VBAT = 3,7 V, varre VIN_DC (detector de escuro)
+dc VIN 0 0.8 0.002
+let ib = -i(VBAT)
+wrdata ../dados/cs_t4b_ff.txt v(vdd) ib v(x1.dk)
+* 4c: temperatura
+alter VIN dc = 0.6
+dc temp -20 85 1
+let ib = -i(VBAT)
+wrdata ../dados/cs_t4c_ff.txt v(vdd) ib
+* 4d: bateria morta, estado 1-1: varre TRIGGER
+alter VMODO dc = 0
+alter VBAT dc = 0
+dc VTRG 0 4.5 0.01
+let it = -i(VTRG)
+wrdata ../dados/cs_t4d_ff.txt v(vdd) it v(x1.vs)
+quit
+.endc
+.end

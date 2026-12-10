@@ -1,0 +1,14 @@
+* cs_desligamento para o IHP SG13G2 (mesma topologia da versao SKY130)
+* Pinos: vin_dc ctrl_low nhigh dk vg vdd   (todo NMOS com corpo em GND)
+.subckt cs_desligamento vin_dc ctrl_low nhigh dk vg vdd
+* F. estado 0-1 (CTRL_LOW alto E nhigh alto): zera VG e VDD
+XK1 vg ctrl_low kx 0  sg13_hv_nmos w=1u l=0.5u
+XK2 kx nhigh 0 0      sg13_hv_nmos w=1u l=0.5u
+XK3 vdd ctrl_low kz 0 sg13_hv_nmos w=1u l=0.5u
+XK4 kz nhigh 0 0      sg13_hv_nmos w=1u l=0.5u
+* G. detector de escuro: com luz XLD segura dk em 0; no escuro dk sobe
+*    (corrente do XPD, na celula 2) e XKD1/XKD2 zeram VG e VDD
+XLD dk vin_dc 0 0     sg13_hv_nmos w=40u l=0.5u
+XKD1 vg dk 0 0        sg13_hv_nmos w=1u l=0.5u
+XKD2 vdd dk 0 0       sg13_hv_nmos w=1u l=0.5u
+.ends

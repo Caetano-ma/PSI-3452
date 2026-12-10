@@ -1,0 +1,15 @@
+* PMOS HV com gate em GND: corrente por "quadrado" (W=L) e com L longo
+.lib cornerMOShv.lib mos_tt
+XP1 d1 0 vs vs sg13_hv_pmos w=1u l=1u
+XP2 d2 0 vs vs sg13_hv_pmos w=0.5u l=100u
+VD1 d1 0 2.3
+VD2 d2 0 2.3
+VS vs 0 3.7
+.control
+dc VS 2.7 4.3 0.4
+let i1 = -i(VD1)
+let i2 = -i(VD2)
+wrdata ../dados/ihp_plongo.txt i1 i2
+quit
+.endc
+.end

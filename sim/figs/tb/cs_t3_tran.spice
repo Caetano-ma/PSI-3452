@@ -1,0 +1,22 @@
+* Teste 3c: cs_regulador + cs_desligamento no tempo (VS = 3,7 V):
+* 0-1 ms normal com luz | 1-2 ms escuro | 2-3 ms luz | 3-4 ms estado 0-1 (nhigh alto) | 4-5 ms normal
+.lib "C:/Users/caean/EDA/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+.include "../../blocos/coldstart_blocos.spice"
+VS vs 0 3.7
+VIN vin_dc 0 PWL(0 0.6 1m 0.6 1.01m 0 2m 0 2.01m 0.6 5m 0.6)
+VCL ctrl_low 0 3.7
+VNH nhigh 0 PWL(0 0 3m 0 3.01m 3.7 4m 3.7 4.01m 0 5m 0)
+X2 vs vg dk vdd cs_regulador
+X3 vin_dc ctrl_low nhigh dk vg vdd cs_desligamento
+RL vdd 0 12meg
+CL vdd 0 10p
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+tran 0.5u 5m
+let is = -i(VS)
+wrdata ../dados/cs_t3c.txt v(vin_dc) v(nhigh) v(dk) v(vg) v(vdd) is
+quit
+.endc
+.end

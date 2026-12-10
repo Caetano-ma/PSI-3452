@@ -1,0 +1,38 @@
+* Exploracao: regulador IHP = beta-multiplier + partida + pilha N diodos + seguidor
+.lib cornerMOShv.lib mos_tt
+.lib cornerRES.lib res_typ
+.include resistors_mod.lib
+.param wd=6u ld=1u wf=10u lf=4u
+.subckt reg vs vg dk vdd
+* referencia (beta-multiplier)
+XP3 a a vs vs sg13_hv_pmos w=2u l=4u
+XP4 b a vs vs sg13_hv_pmos w=2u l=4u
+XN1 b b 0 0 sg13_hv_nmos w=2u l=4u
+XN2 a b r 0 sg13_hv_nmos w=2u l=4u m=8
+XR r 0 0 rhigh w=0.5u l=1000u b=0
+* partida
+XSC c a vs vs sg13_hv_pmos w=1u l=4u
+XSL c 0 0 0 sg13_hv_nmos w=4u l=1u
+XSU b c vs vs sg13_hv_pmos w=1u l=1u
+* saidas do espelho
+XPM vg a vs vs sg13_hv_pmos w=1u l=4u
+XPD dk a vs vs sg13_hv_pmos w=1u l=8u
+* pilha + seguidor
+XD1 vg vg n1 0 sg13_hv_nmos w={wd} l={ld}
+XD2 n1 n1 n2 0 sg13_hv_nmos w={wd} l={ld}
+XD3 n2 n2 n3 0 sg13_hv_nmos w={wd} l={ld}
+XD4 n3 n3 0 0 sg13_hv_nmos w={wd} l={ld}
+XMF vs vg vdd 0 sg13_hv_nmos w={wf} l={lf}
+.ends
+VS vs 0 3.7
+VDK dk 0 0
+X1 vs vg dk vdd reg
+RL vdd 0 12meg
+.control
+dc VS 0 4.5 0.05
+let is = -i(VS)
+let idk = i(VDK)
+wrdata ../dados/ihp_reg_explora.txt v(vdd) v(vg) is idk
+quit
+.endc
+.end

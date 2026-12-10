@@ -1,0 +1,33 @@
+* Teste 3 (IHP): cs_desligamento com o cs_regulador do IHP. VS = 3,7 V.
+.lib cornerMOShv.lib mos_tt
+.lib cornerRES.lib res_typ
+.include resistors_mod.lib
+.include ../blocos/cs_regulador_ihp.spice
+.include ../blocos/cs_desligamento_ihp.spice
+VS vs 0 3.7
+VIN vin_dc 0 0.6
+VCL ctrl_low 0 3.7
+VNH nhigh 0 0
+X2 vs vg dk vdd cs_regulador
+X3 vin_dc ctrl_low nhigh dk vg vdd cs_desligamento
+RL vdd 0 12meg
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+foreach t -20 27 85
+ option temp = $t
+ dc VIN 0 0.8 0.002
+ let is = -i(VS)
+ wrdata ../dados/ihp_t3a_{$t}.txt v(vdd) v(dk) v(vg) is
+end
+option temp = 27
+foreach c 0 3.7
+ alter VCL dc = $c
+ dc VNH 0 3.7 3.7
+ let is = -i(VS)
+ wrdata ../dados/ihp_t3b_cl{$c}.txt v(vdd) v(vg) is
+end
+quit
+.endc
+.end

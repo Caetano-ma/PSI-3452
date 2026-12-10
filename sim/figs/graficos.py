@@ -29,12 +29,10 @@ def faixa_estados(ax, regioes):
 
 # =================================================================== Cold-Start
 def cold_start():
-    """Cold-Start: os graficos ficam em 1_cold_start/validacao (graficos_cs_validacao.py)."""
-    import graficos_cs_validacao as v
-    print('Cold-Start (validacao)')
-    for f in (v.bloco_A, v.bloco_B, v.bloco_C, v.bloco_D, v.bloco_E, v.bloco_F, v.bloco_G,
-              v.modulo_dc, v.modulo_luz, v.modulo_estados, v.modulo_partida, v.modulo_cantos):
-        f()
+    """Cold-Start: os graficos ficam em 1_cold_start/validacao (graficos_cs_testes.py)."""
+    import graficos_cs_testes as v
+    print('Cold-Start (testes 1-4)')
+    v.todos()
 
 
 # =================================================================== Oscilador

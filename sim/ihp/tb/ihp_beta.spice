@@ -1,0 +1,21 @@
+* Prova de conceito: beta-multiplier (fraca inversao) com rhigh, IHP HV
+.lib cornerMOShv.lib mos_tt
+.lib cornerRES.lib res_typ
+.include resistors_mod.lib
+* espelho PMOS 1:1
+XP3 a a vs vs sg13_hv_pmos w=2u l=4u
+XP4 b a vs vs sg13_hv_pmos w=2u l=4u
+* NMOS: M1 diodo (1x), M2 (8x) com R na fonte
+XN1 b b 0 0 sg13_hv_nmos w=2u l=4u
+XN2 a b r 0 sg13_hv_nmos w=2u l=4u m=8
+XR r 0 0 rhigh w=0.5u l=1000u b=0
+* partida: fuga pequena empurrando corrente em b (so para o DC achar o ponto ligado)
+.nodeset v(b)=0.5 v(a)=3
+VS vs 0 3.7
+.control
+dc VS 1 4.5 0.1
+let iref = -i(VS)/2
+wrdata ../dados/ihp_beta.txt iref v(b) v(a)
+quit
+.endc
+.end

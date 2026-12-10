@@ -19,7 +19,7 @@ Este repositório contém a **prova de conceito em SPICE** de cada bloco, feita 
 | [`docs/`](docs/) | Especificação inicial e diagrama de blocos, histórico v1 → v2 e instalação das ferramentas |
 
 Cada pasta de módulo tem:
-- o esquemático (`esquematico.png`);
+- o esquemático (`esquematico.png`; no Cold-Start, `esquematico_blocos.png`, dividido nas 3 células testadas em `validacao/`);
 - os gráficos dos sinais relevantes;
 - um `LEIA-ME.md` explicando cada figura;
 - um `bibliografia.md` com a referência cujo diagrama embasa o circuito.
@@ -44,6 +44,7 @@ Com 8 h de luz cheia e 16 h de escuro, o saldo diário dobrou (de +23 para +46 �
 | [`docs/especificacao_inicial.md`](docs/especificacao_inicial.md) | Especificação de blocos, pinos e lógica de controle que deu origem ao projeto |
 | [`docs/diagrama_de_blocos.svg`](docs/diagrama_de_blocos.svg) | Diagrama de blocos original |
 | [`docs/historico_v1_v2.md`](docs/historico_v1_v2.md) | Arquiteturas, resultados, problemas corrigidos e pendências da v1 e da v2 |
+| [`docs/registro_do_projeto.md`](docs/registro_do_projeto.md) | Diário do projeto: cada iteração, decisões, problemas (como a falta de transistor nativo no PDK do Virtuoso) e lições, base do relatório final |
 | [`docs/ambiente_de_simulacao.md`](docs/ambiente_de_simulacao.md) | Instalação e uso do ngspice, do PDK SKY130 e do Qucs-S |
 
 ## Como reproduzir

@@ -1,274 +1,227 @@
-# Validação do Cold-Start, bloco a bloco e do módulo inteiro
+# Validação do Cold-Start: 3 subtestes + o módulo
 
-Este guia diz como testar cada bloco do `esquematico_blocos.png` no Virtuoso, o que plotar e qual resultado esperar. Os gráficos desta pasta são o "gabarito": foram simulados em ngspice com o PDK SKY130, testando cada bloco sozinho e com as mesmas fontes ideais descritas abaixo.
+O Cold-Start está dividido em **3 células**, mostradas com cores diferentes no [`../esquematico_blocos.png`](../esquematico_blocos.png). Cada célula tem um teste próprio, e um quarto teste valida o módulo inteiro.
 
-> **Atenção: os números vêm do SKY130.** No PDK do Virtuoso, as tensões de limiar e as correntes de fuga são outras, então os valores absolutos vão mudar, principalmente as correntes em nA, que dependem exponencialmente do Vth.
+| Célula | Blocos | O que faz | Pinos |
+|---|---|---|---|
+| `cs_selecao` (verde) | A + B | escolhe de onde vem VS: da bateria ou do TRIGGER | VBAT, TRIGGER, CTRL_LOW, CTRL_HIGH → VS, NHIGH |
+| `cs_regulador` (azul) | C + D + E | transforma VS em VDD ≈ 1,84 V | VS → VG, DK, VDD |
+| `cs_desligamento` (vermelho) | F + G | desliga VDD no escuro e no estado 0-1 | VIN_DC, CTRL_LOW, NHIGH, DK, VG, VDD |
+
+## Como os testes se complementam
+
+```
+Teste 1  cs_selecao        VBAT/TRIGGER/CTRL  ──►  VS            "de onde vem VS?"
+Teste 2  cs_regulador      VS (fonte ideal)   ──►  VDD           "VS vira VDD?"
+Teste 3  cs_regulador + cs_desligamento        ──►  VDD on/off    "quando VDD desliga?"
+Teste 4  cold_start (as 3)                     ──►  VDD           "junto dá o mesmo?" + cantos
+```
+
+- **Teste 1:** a saída é VS. No teste 2, VS entra por uma fonte ideal, varrida na mesma faixa que o teste 1 produz (2,7 a 4,3 V).
+- **Teste 2:** valida o regulador sozinho. O teste 3 reaproveita esse regulador, já aprovado, para gerar VG, DK e VDD de verdade. Por isso o teste 3 tem 2 células: o `cs_desligamento` só faz sentido atuando sobre o regulador.
+- **Teste 3:** cobre o que faltava, o desligamento. O NHIGH, que no circuito vem da célula 1, é imposto por fonte.
+- **Teste 4:** liga as 3 células e repete as medidas principais pelos pinos externos.
+  - Se os testes 1–3 passaram e o 4 não, o problema está na ligação entre as células (nome de rede trocado), não no dimensionamento.
+  - No ngspice, o netlist hierárquico dá o mesmo VDD que o netlist plano original. A diferença máxima é de 4·10⁻¹⁰ V.
+
+Cada teste tem dois arquivos nesta pasta:
+- `testeN_bancada.png`: como montar a bancada (fontes, cargas, o que medir) e a tabela de casos;
+- `testeN_resultados.png`: o "gabarito", com os gráficos esperados e o critério de aprovação de cada caso.
+
+O teste 4 tem ainda o `teste4_cantos.png`, com os 5 cantos de processo.
+
+> **De onde vêm os números:** os testes 2 e 3 já usam os modelos do **IHP SG13G2**, o PDK do Virtuoso, simulados no ngspice (`sim/ihp/`). Os testes 1 e 4 ainda trazem os números do SKY130.
 >
-> O que deve se manter é o **comportamento**: a forma das curvas, quem conduz em cada estado e as relações (por exemplo, VDD = VG − Vgs). A coluna "aceitável" das tabelas dá uma faixa razoável. Se o seu resultado sair dela, ajuste W/L (dicas no fim) antes de seguir para o próximo bloco.
+> O IHP não tem transistor nativo, então o regulador (célula 2) foi redesenhado com um beta-multiplier. Com isso, os testes 1 e 4 diferem um pouco do IHP. No SKY130, os Vth e as fugas são outros, e as correntes em nA são as que mais mudam, porque dependem exponencialmente do Vth.
+>
+> O que deve se manter é o **comportamento**: a forma das curvas, quem conduz em cada estado e as relações (VS = TRIGGER − Vd, VDD = VG − Vgs). A coluna "aceitável" das tabelas dá uma faixa razoável. Se o resultado sair dela, ajuste W/L (dicas no fim) antes de seguir para o próximo teste.
 
-## Ordem recomendada
+## Montagem no Virtuoso (vale para os 4 testes)
 
-Teste na ordem **C → D → E → A → B → F → G**, depois o módulo:
+- **Células:** crie uma célula por teste (`tb_cs_selecao`, `tb_cs_regulador`, `tb_cs_desligamento`, `tb_cold_start`) com o símbolo da célula testada. Os pinos têm os mesmos nomes do netlist [`sim/blocos/coldstart_blocos.spice`](../../sim/blocos/coldstart_blocos.spice).
+- **Fontes da `analogLib`:**
+  - `vdc` nas entradas fixas ou varridas;
+  - `vpwl` nos transitórios;
+  - `idc` como carga de corrente (teste 2b);
+  - `res` e `cap` como carga.
+- **Corpos:** todo NMOS tem o corpo em GND, e todo PMOS dentro das células tem o n-well em **VS**.
+- **Carga:** `res` + `cap` de VDD a GND fazem o papel do oscilador:
+  - RL = 12 MΩ ≈ 0,15 µA;
+  - CL = 10 pF.
 
-1. **C, D e E** formam o regulador (corrente de nA → pilha → seguidor). Se eles funcionarem, VDD já existe.
-2. **A e B** escolhem de onde vem VS.
-3. **F e G** só desligam o regulador.
-
-## Como montar cada testbench
-
-- Crie uma célula `tb_<bloco>` (por exemplo `tb_cs_bias_na`) com um símbolo do bloco. Ligue cada pino a uma fonte da `analogLib`:
-  - `vdc`: fonte de tensão;
-  - `idc`: fonte de corrente;
-  - `vcvs`: fonte controlada (usada no bloco B);
-  - `vpwl`: fonte por trechos, para os transitórios;
-  - `res` e `cap`: cargas.
-- **GND:** use o `gnd` da `analogLib`. Todo NMOS tem o corpo em GND e todo PMOS tem o corpo em VS, exceto quando o bloco diz o contrário.
+  No teste 1, a carga fica em VS, com RL = 15 MΩ: equivale ao consumo do regulador mais o do oscilador.
 - **Varreduras:**
-  - DC: varre o parâmetro `dc` de uma fonte. Ponha uma variável de projeto (ex.: `VS`) no campo da fonte e varra a variável na análise DC.
-  - Temperatura: análise DC com *Sweep Variable = Temperature*.
-  - Várias curvas: *Parametric Analysis*, ou uma variável com lista de valores no ADE Explorer.
-- **Correntes:** no *Direct Plot*, clique no terminal da fonte. No Spectre, a corrente é positiva **entrando** no terminal +, então a corrente que uma fonte *fornece* aparece com sinal negativo. Os gráficos daqui mostram o módulo.
-- **Eixo em escala log:** nos gráficos de nA, use eixo Y em log (*Axis → Log*).
+  - DC: ponha uma variável de projeto no campo `dc` da fonte e varra a variável.
+  - Temperatura: *Sweep Variable = Temperature*.
+  - Vários valores: *Parametric Analysis*.
+- **Correntes:** clique no terminal da fonte no *Direct Plot*. No Spectre, a corrente é positiva **entrando** no terminal +, então a corrente fornecida sai negativa. Os gráficos daqui mostram o módulo.
+- **Transitórios:** os picos de corrente nas bordas dos `vpwl` (carga de CL e crowbar dos inversores) são normais. As bordas usadas aqui são de 10 µs.
 
 ---
 
-## A. `cs_inv_ctrl`: inversores de controle → `A_inversores.png`
+## Teste 1: `cs_selecao` (A + B): de onde vem VS
 
-| Pino | Fonte |
-|---|---|
-| VS | `vdc` = 3,7 V (paramétrico: 2,0 / 3,3 / 3,7 / 4,3 V) |
-| CTRL_LOW e CTRL_HIGH | a mesma `vdc`, varrida de 0 a VS |
-| nlow, nhigh | abertos (só observar) |
+[`teste1_bancada.png`](teste1_bancada.png) → [`teste1_resultados.png`](teste1_resultados.png)
 
-**Análise:** DC sweep da entrada. Plotar `nlow`, `nhigh` e a corrente de VS (em log).
+**Bancada:**
+- `vdc` em VBAT, TRIGGER, CTRL_LOW e CTRL_HIGH;
+- RL = 15 MΩ + CL = 10 pF de VS a GND;
+- NHIGH fica aberto (só observar).
 
-| Medida | Esperado (SKY130) | Aceitável |
-|---|---|---|
-| nlow com entrada = 0 / = VS | VS / 0 V | erro < 10 mV |
-| Ponto de chaveamento Vm (VS = 3,7 V) | 1,53 V (≈ 0,4·VS) | 1,2–2,2 V |
-| Corrente de VS com entrada em 0 ou VS | ~8 pA | < 1 nA |
-| Pico de corrente na transição (VS = 3,7 V) | ~52 µA | qualquer, desde que seja só na transição |
-| nlow e nhigh | idênticas | idênticas |
+**Como ler CTRL:**
+- **"estado X-Y"** = (LOW ativo, HIGH ativo).
+- Um sinal ativo é **0 V**; inativo é **= VBAT**.
 
-## B. `cs_sel_fonte`: seleção de fonte → `B_selecao_de_fonte.png`
-
-Aqui `nlow` viria do bloco A. No teste isolado, ela é imposta:
-- `nlow = 0` nos casos em que CTRL_LOW está alto;
-- `nlow = VS`, com uma `vcvs` de ganho 1 ligada entre VS e GND, nos casos com CTRL_LOW = 0.
-
-Carga: `res` de 15 MΩ de VS a GND, que equivale ao consumo do chip.
-
-| Caso | TRIGGER | VBAT | CTRL_LOW | nlow | Varre |
-|---|---|---|---|---|---|
-| B1 normal | 0 V | varre 0–4,5 V | = VBAT | 0 | VBAT |
-| B2 LOW ativo | 3,3 V | varre 0–4,5 V | 0 | `vcvs` = VS | VBAT |
-| B3 bateria morta | varre 0–4,5 V | 0 V | 0 | `vcvs` = VS | TRIGGER |
-
-**Plotar:** VS, I(VBAT) e I(TRIGGER).
-
-| Medida | Esperado | Aceitável |
-|---|---|---|
-| B1: VS − VBAT (VBAT de 2,9 a 4,3 V) | ~0 V | queda < 10 mV |
-| B1: I(TRIGGER) | 0 | < 1 nA: o diodo DTR impede o retorno |
-| B2: VS com VBAT < 3 V | 2,74 V (= 3,3 − Vdiodo) | 2,5–2,9 V |
-| B2: I(VBAT) com VBAT < 3 V | 0 | < 1 nA |
-| B2: VBAT > ~3,3 V | VS = VBAT − 0,57 V (diodo de corpo do XSB) | é esperado, não é defeito |
-| B3: VS | TRIGGER − 0,56 V | queda 0,4–0,7 V |
-
-## C. `cs_bias_na`: fonte de nA + espelho → `C_fonte_nA_espelho.png`
-
-| Pino | Fonte |
-|---|---|
-| VS | `vdc` 3,7 V (varrida no 1º teste) |
-| VG | `vdc` 1,0 V no 1º teste; varrida de 0 a 3,7 V no 2º |
-| dk | `vdc` 0,3 V no 1º teste; varrida de 0 a 3,7 V no 2º |
-
-> Por que VG = 1 V e não 2,28 V no teste ×VS? Se VG ficar acima de VS, o diodo dreno–poço do XPM conduz e a fonte ideal injeta mA no circuito. É um artefato do teste, e no circuito real isso não acontece.
-
-**Análises:**
-- DC de VS (0–4,5 V);
-- DC de VG e de dk (compliance);
-- DC de temperatura (−20 a 85 °C).
-
-**Plotar:** a corrente que entra nas fontes de VG e dk e a corrente de VS.
-
-| Medida (VS = 3,7 V, 27 °C) | Esperado | Aceitável |
-|---|---|---|
-| I(XPM) → VG | 10,5 nA (com VG = 2,28 V) | 3–40 nA |
-| I(XPD) → dk | 5,8 nA (dk = 0,3 V) | 0,3 a 0,8 × I(XPM) |
-| I(VS) total (ramo XMB + XPM + XPD) | ~27 nA | < 100 nA |
-| Variação de I(XPM) com VS de 2,5 a 4,5 V | +12 % | < 30 % |
-| Compliance: I(XPM) de VG = 0 a 3,3 V | 11,5 → 9,9 nA | variação < 15 % |
-| I × temperatura | ~1 nA (−20 °C) → ~70 nA (85 °C), exponencial | só a forma importa |
-
-> **Correção:** a versão anterior do `esquematico_blocos.png` dizia "~4 nA para a pilha" e "~1 nA para o detector". Os valores simulados são **~10 nA** e **~6 nA**, e a figura já foi corrigida.
-
-## D. `cs_ref_pilha`: pilha de 3 diodos → `D_pilha_de_diodos.png`
-
-**Teste 1, curva I–V:** `vdc` em VG varrida de 0 a 3,2 V. Plotar a corrente da fonte em log.
-
-**Teste 2:** `idc` injetando 3, 10 e 30 nA em VG (paramétrico) + DC de temperatura. Plotar V(VG).
-
-| Medida | Esperado | Aceitável |
-|---|---|---|
-| VG com 10,5 nA | 2,28 V | 1,9–2,7 V |
-| Inclinação em sublimiar | ~0,48 V por década (3 diodos, com efeito de corpo nos dois de cima) | 0,3–0,6 V/déc |
-| VG × T com corrente fixa | ≈ −8 mV/°C | negativo, de −5 a −10 mV/°C |
-
-> No módulo, a corrente do bloco C sobe com T e compensa a queda da pilha: VG fica plano em 2,27–2,28 V de −20 a 85 °C (veja `modulo_1_dc.png`).
-
-## E. `cs_seguidor`: seguidor nativo → `E_seguidor.png`
-
-| Pino | Fonte |
-|---|---|
-| VS | `vdc` 3,7 V |
-| VG | `vdc`, varrida de 0 a 3,2 V (ou fixa em 2,25 V) |
-| VDD | `idc` de carga para GND: 10 nA / 0,15 µA / 2 µA |
-
-**Testes:**
-1. DC de VG com as 3 cargas.
-2. DC da carga de 10 nA a 20 µA, com VG = 2,25 V.
-3. Fuga: VG = 0 e VDD = 0 (duas `vdc`). Varrer VS e a temperatura e medir a corrente de VS.
-
-| Medida | Esperado | Aceitável |
-|---|---|---|
-| VDD com VG = 2,28 V e 0,15 µA | 1,84 V | VG − (0,2 a 0,7 V) |
-| Inclinação dVDD/dVG | ~0,87 | 0,8–1,0 |
-| Regulação de carga | ~70 mV/década; 1,82 → 1,68 V de 0,15 a 5 µA | VDD > 1,6 V até 5 µA |
-| Fuga com Vgs = 0 (27 °C) | ~10 nA | < 50 nA |
-| Fuga a 85 °C | ~70 nA | só a forma importa |
-
-> Se o seu PDK **não tiver NMOS nativo**, o seguidor com NMOS comum perde ~0,5–0,7 V a mais. Nesse caso, aumente a pilha D para 4 diodos ou use diodos menores.
-
-## F. `cs_desliga`: desligamento no estado 0-1 → `F_desligamento.png`
-
-| Pino | Fonte |
-|---|---|
-| VG | `vdc` 2,25 V |
-| VDD | `vdc` 1,8 V |
-| CTRL_LOW | `vdc` 0 ou 3,7 V (paramétrico) |
-| nhigh | `vdc`, varrida de 0 a 3,7 V |
-
-**Plotar:** a corrente puxada das fontes de VG e VDD (em log).
-
-| CTRL_LOW | nhigh | Esperado | Aceitável |
+| Estado | Significado | CTRL_LOW | CTRL_HIGH |
 |---|---|---|---|
-| 0 | 0 | ~3 pA | < 1 nA |
-| 0 | 3,7 V | ~5 pA | < 1 nA |
-| 3,7 V | 0 | ~10 pA | < 1 nA |
-| 3,7 V | 3,7 V | **~270 µA** | > 10 µA, várias décadas acima dos ~10 nA do bloco C |
+| 0-0 | normal | VBAT | VBAT |
+| 1-0 | bateria baixa | 0 | VBAT |
+| 0-1 | bateria cheia | VBAT | 0 |
+| 1-1 | bateria morta (power-on) | 0 | 0 |
 
-> A curva × nhigh cruza os 10,5 nA do bloco C perto de nhigh ≈ 0,5 V. Acima disso, o desligamento vence o espelho.
+| Caso | Análise | Fontes | Esperado (SKY130) | Aceitável |
+|---|---|---|---|---|
+| 1a | DC: VBAT 0→4,5 V | estado 0-0; TRIGGER = 0 | VS = VBAT; I(TRIGGER) = 0 | erro < 10 mV |
+| 1b | DC: VBAT 0→4,5 V | estado 1-0 (CTRL_LOW = 0, CTRL_HIGH = VBAT); TRIGGER = 3,3 V | VS = **2,738 V** parado até VBAT ≈ 3 V; I(VBAT) = 0; I(TRIGGER) = 183 nA. Acima de 3,3 V, a bateria assume pelo diodo de corpo de XSB. Em VBAT ≈ 1,1 V aparece um pico de ~6 µA em I(TRIGGER), com VS caindo ~0,13 V: é o crowbar do inversor de CTRL_HIGH, cuja entrada (= VBAT) passa devagar pelo limiar. É normal nesse teste | VS = 3,3 − (0,4…0,7) V; I(VBAT) < 1 nA com VBAT < 3 V |
+| 1c | DC: TRIGGER 0→4,5 V | VBAT = 0; estado 1-1 | VS = TRIGGER − 0,56 V | Vd = 0,4–0,7 V |
+| 1d | Transiente 4 ms | `vpwl` (tabela abaixo); TRIGGER = 3,3 V | tabela abaixo | VS e NHIGH como na tabela |
 
-## G. `cs_det_escuro`: detector de escuro → `G_detector_de_escuro.png`
+**PWL do 1d** (trechos de 1 ms, bordas de 10 µs):
 
-**Teste isolado:**
+| Trecho | VBAT | CTRL_LOW | CTRL_HIGH | VS | NHIGH | Quem fornece |
+|---|---|---|---|---|---|---|
+| 0–1 ms: 0-0 | 3,7 | 3,7 | 3,7 | 3,70 | 0 | VBAT, 247 nA |
+| 1–2 ms: 1-0 | 2,8 | 0 | 2,8 | 2,74 | 0 | TRIGGER, 183 nA |
+| 2–3 ms: 0-1 | 4,3 | 4,3 | 0 | 4,30 | 4,30 | VBAT, 287 nA |
+| 3–4 ms: 1-1 | 0 | 0 | 0 | 2,74 | 2,74 | TRIGGER, 183 nA |
 
-| Pino | Fonte |
-|---|---|
-| dk | `vdc` 0,5 V |
-| VG | `vdc` 2,25 V |
-| VDD | `vdc` 1,8 V |
-| VIN_DC | `vdc`, varrida de 0 a 0,8 V |
+(As correntes são VS / 15 MΩ: os inversores sozinhos consomem só pA.)
 
-1. Plotar a corrente da fonte de dk, que é I(XLD), × VIN_DC.
-2. Com VIN_DC = 0, varrer dk de 0 a 3,7 V e plotar as correntes puxadas de VG e VDD (XKD1 e XKD2).
+**Picos nas trocas de estado (normais):** de ~10 a 30 µA em 1 e 2 ms (crowbar dos inversores com CTRL em rampa + carga de CL). Em 3 ms (0-1 → 1-1), VBAT e CTRL_LOW descem juntos de 4,3 V a 0 em 10 µs. Por ~3 µs as duas chaves conduzem ao mesmo tempo, e ~290 µA vão do TRIGGER para a fonte VBAT, com VS caindo até ~1,7 V. É um efeito do ensaio: uma bateria real não cai 4,3 V em 10 µs. Mas mostra que a troca não é *break-before-make*.
 
-**Teste C + G:** instancie `cs_bias_na` e `cs_det_escuro` juntos, ligados por dk (VS = 3,7 V, VG = 2,25 V, VDD = 1,8 V). Varrer VIN_DC a −20, 27 e 85 °C e plotar V(dk).
-
-| Medida | Esperado | Aceitável |
-|---|---|---|
-| I(XLD) × VIN_DC | reta em log, ~125 mV/década | — |
-| Cruzamento de I(XLD) com I(XPD) ≈ 5,8 nA | VIN_DC ≈ 0,37 V | 0,30–0,45 V |
-| XKD1/XKD2 com dk ≈ 0 (luz) | ~5 pA | < 0,1 nA |
-| XKD1/XKD2 com dk = 3,7 V (escuro) | ~400 µA | > 10 µA |
-| C + G: dk no escuro / com luz | 3,7 V / ~1 mV | VS / < 50 mV |
-| C + G: limiar (dk = 1 V) a −20 / 27 / 85 °C | 0,39 / 0,35 / 0,28 V | 0,25–0,45 V |
+**Critério:**
+- Nos estados 1-0 e 1-1, a bateria **nunca** fornece corrente.
+- NHIGH = 0 nos estados 0-0 e 1-0, e NHIGH = VS nos estados 0-1 e 1-1.
 
 ---
 
-## Módulo inteiro: `cold_start` com os 7 blocos
+## Teste 2: `cs_regulador` (C + D + E): de VS para VDD
 
-Crie `tb_cold_start` com o símbolo do topo. A carga do oscilador é uma `idc` de 0,15 µA em VDD (testes DC), ou 15 MΩ ∥ 10 pF (transitórios).
+[`teste2_bancada.png`](teste2_bancada.png) → [`teste2_resultados.png`](teste2_resultados.png)
 
-> **Teste de sanidade:** o netlist hierárquico desta validação (`sim/blocos/coldstart_blocos.spice`) dá o mesmo VDD que o netlist plano original. A diferença máxima é de 4·10⁻¹¹ V. Se o seu módulo divergir dos blocos testados um a um, procure um fio trocado entre blocos, não um problema de dimensionamento.
+**Bancada:**
+- `vdc` em VS.
+- DK preso em **0 V** por uma `vdc`. Isso faz o papel da luz (o XLD do teste 3 puxaria DK para baixo) e mede a corrente do XPD.
+- VG fica aberto.
+- RL = 12 MΩ + CL = 10 pF em VDD.
 
-### M1. DC (`modulo_1_dc.png`)
+| Caso | Análise | Fontes | Esperado (IHP) | Aceitável |
+|---|---|---|---|---|
+| 2a | DC: VS 0→4,5 V | DK = 0; RL = 12 MΩ | VDD = 1,641 / 1,655 / 1,678 V com VS = 2,67 / 3,7 / 4,5 V; VG = 2,51 V; I(VS) = 196 nA (138 nA da carga + 58 nA do regulador); I(DK) = 5,3 nA | VDD 1,55–1,8 V, variando < 50 mV entre VS = 2,7 e 4,3 V; consumo próprio < 100 nA |
+| 2b | DC: `idc` 10 nA→20 µA puxando de VDD | VS = 3,7 V; **RL removido** | VDD = 1,723 / 1,653 / 1,602 / 1,552 / 1,492 V com 0,01 / 0,15 / 1 / 5 / 20 µA (~50 mV/década) | > 1,6 V até a corrente do oscilador |
+| 2c | DC: temperatura −20→85 °C | VS = 3,7 V; RL = 12 MΩ | VDD 1,688 → 1,655 → 1,619 V; VG 2,60 → 2,51 → 2,41 V; I(VS) 185 → 196 → 214 nA | VDD varia < 150 mV |
+| 2d | Transiente 1 ms | VS: `vpwl` 0 → 3,7 V em 10 µs, em t = 0,1 ms | VDD chega a 90 % ~16 µs depois do início do degrau, sem sobressinal (a fonte de nA liga sozinha com VS ≈ 1,5 V) | < 50 µs |
 
-| Teste | Condição | Esperado | Aceitável |
-|---|---|---|---|
-| Linha | estado 0-0 (CTRL_LOW = CTRL_HIGH = VBAT), VIN_DC = 0,6 V, varre VBAT 0–4,5 V | VDD = 1,83–1,85 V de 2,9 a 4,3 V | variação < 50 mV |
-| Consumo próprio | idem, VBAT = 3,7 V | I(VBAT) = 177 nA (150 da carga + 27 próprios) | próprio < 100 nA |
-| Partida a frio DC | VBAT = 0, CTRL_LOW = CTRL_HIGH = 0, varre TRIGGER | VDD > 1,6 V a partir de TRIGGER = 2,57 V; 1,83 V com 3,3 V | VDD > 1,6 V com TRIGGER = 3,3 V |
-| Carga | VBAT = 3,7 V, varre a carga de 10 nA a 20 µA | 1,84 V com 0,13 µA; > 1,65 V até ~10 µA | > 1,6 V com 1 µA |
-| Temperatura | VBAT = 3,7 V, −20 a 85 °C | VDD de 1,78 a 1,88 V; VG quase plano | VDD entre 1,6 e 2,0 V |
+**Critério:**
+- Acima de VS ≈ 2,6 V, VDD fica plano.
+- **VG − VDD ≈ 0,86 V**: é o Vgs do seguidor HV, alto por causa do efeito de corpo (corpo em GND, fonte em ~1,66 V).
+- **Virtuoso:** teste 2 aprovado em 10/12/2026 (ver [`virtuoso/LEIA-ME.md`](virtuoso/LEIA-ME.md)).
 
-### M2. Luz/escuro (`modulo_2_luz_escuro.png`)
+---
 
-Estado 0-0, VBAT = 3,7 V, varrer VIN_DC de 0 a 0,8 V. Plotar VDD, V(dk) (nó interno: no Virtuoso, desça na hierarquia ou ponha um *wire label* visível) e I(VBAT).
+## Teste 3: `cs_desligamento` (F + G), com o regulador do teste 2: quando VDD desliga
 
-- **Limiar** (VDD > 0,9 V): **0,37 V**; aceitável 0,30–0,45 V. O limiar daqui é um pouco maior que o do teste C + G (0,35 V), porque lá o critério era dk = 1 V.
-- **I(VBAT):** ~32 nA no escuro e ~177 nA com luz.
+[`teste3_bancada.png`](teste3_bancada.png) → [`teste3_resultados.png`](teste3_resultados.png)
 
-### M3. Os 4 estados + escuro, em transitório (`modulo_3_estados.png`)
+**Bancada:**
+- `cs_regulador` (já validado) + `cs_desligamento`, ligados por VG, DK e VDD.
+- VS = 3,7 V.
+- `vdc` em VIN_DC, CTRL_LOW e NHIGH. NHIGH vem da célula 1 no circuito e é imposto aqui.
+- RL = 12 MΩ + CL = 10 pF em VDD.
 
-TRIGGER = 3,3 V. Fontes `vpwl` para VBAT, CTRL_LOW, CTRL_HIGH e VIN_DC, um trecho de 1 ms para cada estado (as mesmas do `sim/figs/tb/csv_M_estados.spice`).
+| Caso | Análise | Fontes | Esperado (IHP) | Aceitável |
+|---|---|---|---|---|
+| 3a | DC: VIN_DC 0→0,8 V, a −20 / 27 / 85 °C | CTRL_LOW = 3,7 V; NHIGH = 0 | VDD liga (passa de 0,9 V) em VIN_DC = 0,43 / **0,37** / 0,27 V. I(VS) no escuro: 40 / 53 / 72 nA; com luz: 185 / 196 / 214 nA | limiar 0,30–0,45 V a 27 °C; VDD = 0 no escuro |
+| 3b | DC, 4 pontos | CTRL_LOW e NHIGH ∈ {0; 3,7 V}; VIN_DC = 0,6 V | VDD = 1,655 V nos 3 primeiros; **VDD = 0** só com CTRL_LOW = NHIGH = 3,7 V (estado 0-1), com I(VS) = 58 nA | — |
+| 3c | Transiente 5 ms | VIN_DC: 0,6 / **0** / 0,6 / 0,6 / 0,6 V; NHIGH: 0 / 0 / 0 / **3,7** / 0 V (trechos de 1 ms); CTRL_LOW = 3,7 V | VDD = 1,655 / 0 / 1,655 / 0 / 1,655 V; I(VS) = 196 / 53 / 196 / 58 / 196 nA. Desliga em ~11 µs (escuro) e ~3 µs (0-1); religa em ~25 µs | — |
+
+**Critério:**
+- No escuro, DK sobe a VS e os pull-downs XKD1/XKD2 zeram VG e VDD.
+- No estado 0-1, o AND F (CTRL_LOW alto **e** NHIGH alto) zera VG e VDD.
+- Com VDD desligado, o regulador continua consumindo ~53–58 nA: a fonte de nA segue ligada e a corrente do XPM vai para o terra pelos pull-downs. No SKY130 eram ~32–38 nA.
+- O bloco F + G (`cs_desligamento`) é o mesmo do SKY130, só com nmosHV (W/L iguais). O limiar do detector quase não mudou no IHP.
+
+---
+
+## Teste 4: módulo `cold_start` completo
+
+[`teste4_bancada.png`](teste4_bancada.png) → [`teste4_resultados.png`](teste4_resultados.png) e [`teste4_cantos.png`](teste4_cantos.png)
+
+**Bancada:**
+- o símbolo `cold_start` (as 3 células ligadas pelos nomes de rede);
+- `vdc`/`vpwl` em VBAT, TRIGGER, CTRL_LOW, CTRL_HIGH e VIN_DC;
+- RL = 12 MΩ + CL = 10 pF em VDD.
+
+| Caso | Análise | Fontes | Esperado (SKY130 tt) | Repete |
+|---|---|---|---|---|
+| 4a | DC: VBAT 0→4,5 V | estado 0-0 (CTRL = VBAT); VIN_DC = 0,6 V; TRIGGER = 0 | VDD = 1,831 / 1,840 / 1,846 V com VBAT = 2,9 / 3,7 / 4,3 V; I(VBAT) = 180 nA | 1a + 2a |
+| 4b | DC: VIN_DC 0→0,8 V | estado 0-0; VBAT = 3,7 V | limiar 0,366 V; I(VBAT) no escuro = 32 nA | 3a |
+| 4c | DC: temperatura −20→85 °C | estado 0-0; VBAT = 3,7 V | VDD 1,784 → 1,883 V | 2c |
+| 4d | DC: TRIGGER 0→4,5 V | VBAT = 0; CTRL = 0 (estado 1-1) | VDD > 1,6 V a partir de TRIGGER = 2,56 V; VDD = 1,829 V e I(TRIGGER) = 178 nA com 3,3 V | 1c + 2a |
+| 4e | Transiente 5 ms | `vpwl` (tabela abaixo); TRIGGER = 3,3 V | tabela abaixo | 1d + 3c |
+| 4f | Transiente 0,6 ms | VBAT = 0; CTRL = 0; TRIGGER: `vpwl` 0 V (até 0,1 ms) → 3,3 V (em 0,2 ms) | VDD segue o TRIGGER e chega a 90 % (1,65 V) em t = 0,18 ms; final 1,829 V | 2d |
+
+**PWL do 4e** (trechos de 1 ms, bordas de 10 µs):
 
 | Trecho | VBAT | CTRL_LOW | CTRL_HIGH | VIN_DC | VS | VDD | I(VBAT) | I(TRIGGER) |
 |---|---|---|---|---|---|---|---|---|
-| 0-0 normal | 3,7 | 3,7 | 3,7 | 0,6 | 3,70 | 1,85 | 150 nA | 0 |
-| 1-0 VBAT < T_D | 2,8 | 0 | 2,8 | 0,6 | 2,75 | 1,84 | 0 | 148 nA |
-| 0-1 VBAT > T_U | 4,3 | 4,3 | 0 | 0,6 | 4,30 | **0** | 39 nA | 0 |
-| 1-1 power-on | 0 | 0 | 0 | 0,6 | 2,75 | 1,84 | 0 | 148 nA |
-| 0-0 no escuro | 3,7 | 3,7 | 3,7 | 0 | 3,70 | **0** | 32 nA | 0 |
+| 0-0 normal | 3,7 | 3,7 | 3,7 | 0,6 | 3,70 | 1,84 | 180 nA | 0 |
+| 1-0 bateria baixa | 2,8 | 0 | 2,8 | 0,6 | 2,74 | 1,83 | 0 | 178 nA |
+| 0-1 bateria cheia | 4,3 | 4,3 | 0 | 0,6 | 4,30 | **0** | 39 nA | 0 |
+| 1-1 bateria morta | 0 | 0 | 0 | 0,6 | 2,74 | 1,83 | 0 | 178 nA |
+| 0-0 no escuro | 3,7 | 3,7 | 3,7 | **0** | 3,70 | **0** | 32 nA | 0 |
 
-**Critério:**
-- VDD liga e desliga exatamente nesses trechos.
-- A bateria nunca fornece corrente nos estados 1-0 e 1-1.
-- O TRIGGER nunca fornece corrente nos estados com CTRL_LOW alto.
+**Cantos de processo:** [`teste4_cantos.png`](teste4_cantos.png) repete 4a–4d nos cantos tt, ff, ss, fs e sf. A tabela no pé da figura é a faixa a esperar no Virtuoso:
 
-Os picos nas bordas são a carga dos capacitores e o crowbar dos inversores, e são normais.
+| | Faixa nos 5 cantos (27 °C) |
+|---|---|
+| VDD @ VBAT 3,7 V | 1,809 – 1,869 V |
+| I(VBAT) @ 3,7 V | 161 – 229 nA |
+| Limiar VIN_DC | 0,345 – 0,375 V |
+| I(VBAT) no escuro | 11,8 – 91 nA |
+| TRIGGER mínimo | 2,51 – 2,62 V |
 
-### M4. Transitórios de partida (`modulo_4_partida.png`)
-
-1. **Partida a frio:** VBAT = 0, CTRL_LOW = CTRL_HIGH = 0, VIN_DC = 0,6 V, TRIGGER em `vpwl` de 0 a 3,3 V entre 0,1 e 0,2 ms.
-   - **Esperado:** VDD acompanha VS e chega a 90 % (1,65 V) em t ≈ 0,18 ms. Ou seja, segue a rampa sem atraso extra visível.
-2. **Escuro → luz → escuro:** estado 0-0, VBAT = 3,7 V, VIN_DC = 0 → 0,6 V em 1 ms e de volta a 0 em 3 ms.
-   - **Esperado:** VDD sobe ~4 µs depois da luz e cai em ~9 µs no escuro; dk faz o oposto de VIN_DC.
-   - **Aceitável:** < 100 µs nos dois sentidos.
-
-### M5. Cantos de processo (`modulo_5_cantos.png`)
-
-São os mesmos testes M1/M2 nos cantos tt, ff, ss, fs e sf do SKY130. Servem para ter uma ideia da faixa de variação que é normal:
-
-| Canto | VDD (3,7 V) | Limiar do escuro | I(VBAT) no escuro | Consumo próprio com luz |
-|---|---|---|---|---|
-| tt | 1,84 V | 0,37 V | 32 nA | 27 nA |
-| ff | 1,86 V | 0,36 V | 68 nA | 55 nA |
-| ss | 1,82 V | 0,37 V | 16 nA | 13 nA |
-| fs | 1,81 V | 0,38 V | 12 nA | 10 nA |
-| sf | 1,87 V | 0,35 V | 92 nA | 73 nA |
-
-VDD e o limiar mudam pouco. As correntes de nA variam ~8× entre os cantos, porque dependem do Vth do nativo. Isso é esperado no seu PDK também.
+VDD e o limiar mudam pouco. As correntes de nA variam até ~8× entre os cantos, porque dependem do Vth do nativo. Isso também é de se esperar no seu PDK.
 
 ---
 
 ## Se algo sair da faixa
 
-| Sintoma | Bloco | Ajuste |
-|---|---|---|
-| Corrente do espelho muito alta/baixa | C | L do XMB (maior L → menos corrente); se não houver nativo, use um NMOS com gate em GND e L longo, ou uma fonte de corrente *β-multiplier* |
-| VG muito alto/baixo | D | W dos diodos (maior W → menor VG) ou o número de diodos |
-| VDD longe de 1,8 V com VG certo | E | o Vth do seguidor; com NMOS comum, tire 1 diodo da pilha |
-| Fuga do seguidor alta (> 50 nA) | E | aumente L do XMF |
-| Limiar do escuro fora de 0,3–0,45 V | C/G | razão I(XPD)/I(XLD): L do XPD (maior → limiar menor) ou W do XLD (maior → limiar menor) |
-| VDD não desliga no estado 0-1 | F | ligação de CTRL_LOW e nhigh (é um AND: CTRL_LOW alto **e** CTRL_HIGH baixo) |
-| Bateria fornece corrente no estado 1-0 | B | n-well das chaves PMOS deve ser VS, não VBAT; DTR em série com o TRIGGER |
+| Sintoma | Teste | Célula / bloco | Ajuste |
+|---|---|---|---|
+| Bateria fornece corrente no estado 1-0 | 1b, 1d | `cs_selecao` / B | o n-well das chaves PMOS tem de ser VS, não VBAT; o DTR tem de estar em série com o TRIGGER |
+| VS no 1-0 muito abaixo do TRIGGER | 1b, 1c | `cs_selecao` / B | área do diodo DTR (maior → menor queda) |
+| NHIGH errado | 1d | `cs_selecao` / A | inversores alimentados por VS, entrada em CTRL_HIGH |
+| Corrente do espelho muito alta ou baixa | 2a | `cs_regulador` / C | R do beta-multiplier (rhigh: maior l → menos corrente; I ∝ 1/R) e a razão do XN2 (8×). Confira se o XN2 está com W16/ng = 8 e o corpo em GND |
+| VG e VDD não sobem (≈ 0) | 2a, 2d | `cs_regulador` / C | a fonte de nA ficou no estado zero: confira a partida (XSC, XSL, XSU e a rede c) |
+| VG muito alto ou baixo | 2a | `cs_regulador` / D | W/L dos diodos (maior W/L → menor VG) ou o número de diodos; corpo dos 6 transistores em GND |
+| VDD longe de ~1,66 V com VG certo | 2a | `cs_regulador` / E | o Vth do seguidor; o corpo do XMF tem de estar em GND (em VDD o VDD sobe ~0,38 V) |
+| Limiar do escuro fora de 0,3–0,45 V | 3a | `cs_desligamento` / G (+ C) | razão I(XPD)/I(XLD): L do XPD (maior → limiar menor) ou W do XLD (maior → limiar menor) |
+| VDD não desliga no estado 0-1 | 3b | `cs_desligamento` / F | é um AND: CTRL_LOW alto **e** NHIGH alto (= CTRL_HIGH baixo) |
+| Testes 1–3 passam e o 4 não | 4 | ligação entre células | confira os nomes de rede VS, VG, DK, VDD e NHIGH |
 
 ## Arquivos
 
-- **Netlist hierárquico** (um subcircuito por bloco, com os nomes sugeridos para as células): `sim/blocos/coldstart_blocos.spice`.
-- **Testbenches:** `sim/figs/tb/csv_*.spice`.
-  - Blocos: `csv_A` … `csv_G`, `csv_CG`, `csv_D2`, `csv_E2`.
-  - Módulo: `csv_M_dc_<canto>`, `csv_M_estados`, `csv_M_partida`, `csv_M_eq`.
-- **Gráficos:** `python sim/figs/graficos_cs_validacao.py`, depois de rodar os testbenches com `ngspice -b` dentro de `sim/figs/tb/`.
+- **Netlist hierárquico** (as 3 células + o `cold_start`): [`sim/blocos/coldstart_blocos.spice`](../../sim/blocos/coldstart_blocos.spice).
+- **Testbenches** em `sim/figs/tb/`:
+  - `cs_t1`, `cs_t1_tran`;
+  - `cs_t2`, `cs_t2_tran`;
+  - `cs_t3`, `cs_t3_tran`;
+  - `cs_t4_dc_<canto>`, `cs_t4_estados`, `cs_t4_partida`, `cs_t4_eq` (equivalência hierárquico × plano).
+- **Versão IHP** (testes 2 e 3), em `sim/ihp/`:
+  - células: [`cs_regulador_ihp.spice`](../../sim/ihp/blocos/cs_regulador_ihp.spice) e [`cs_desligamento_ihp.spice`](../../sim/ihp/blocos/cs_desligamento_ihp.spice);
+  - testbenches em `sim/ihp/tb/`: `ihp_t2`, `ihp_t2_tran`, `ihp_t3`, `ihp_t3_tran`, rodados de dentro dessa pasta por causa do `.spiceinit` com os modelos do IHP.
+- **Figuras:** em `sim/figs/`, depois de rodar `ngspice -b` nos testbenches:
+  - `python esq_coldstart_testes.py` gera as bancadas;
+  - `python graficos_cs_testes.py` gera os resultados.
+- No ngspice, os transitórios do teste 1 e do 4e usam `method=gear`. Com o método trapezoidal, a corrente de VBAT mostra um "ringing" numérico que não existe no circuito. No Spectre isso não deve aparecer.

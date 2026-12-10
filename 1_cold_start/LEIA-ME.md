@@ -1,26 +1,27 @@
 # Cold-Start (v2: seleção de fonte + regulador + detector de escuro)
 
-- `esquematico.png`: o circuito em nível de transistor. Contém:
-  - as chaves do TRIGGER e do VBAT;
-  - a referência de nA espelhada;
-  - a pilha de 3 diodos;
-  - o seguidor de fonte nativo;
-  - os pull-downs do estado 0-1;
-  - o **detector de escuro** (XPD, XLD, XKD1, XKD2), novo na v2 e destacado em azul.
-- `esquematico_blocos.png`: o mesmo circuito dividido em 7 blocos (A–G), ligados por nome de rede, com o tipo e o W/L de cada transistor. Serve de guia para redesenhar o esquemático no Virtuoso; é gerado por `sim/figs/esq_coldstart_blocos.py`.
-- `validacao/`: **guia para validar no Virtuoso**. Cada bloco (A–G) é testado sozinho e depois o módulo inteiro, com o testbench a montar, o gráfico esperado e o critério de aprovação de cada medida. O módulo inteiro é visto em:
-  - `modulo_1_dc.png`: regulação de linha, de carga e de temperatura, e partida a frio pelo TRIGGER;
-  - `modulo_2_luz_escuro.png`: detector de escuro;
-  - `modulo_3_estados.png`: os 4 estados de CTRL + escuro;
-  - `modulo_4_partida.png`: transitórios de partida;
-  - `modulo_5_cantos.png`: cantos de processo.
+- `esquematico_blocos.png`: o circuito em nível de transistor, dividido em 3 células:
+  - `cs_selecao` (blocos A + B): as chaves do TRIGGER e do VBAT;
+  - `cs_regulador` (C + D + E): a fonte de nA (beta-multiplier com partida) espelhada, a pilha de 3 diodos e o seguidor de fonte;
+  - `cs_desligamento` (F + G): os pull-downs do estado 0-1 e o **detector de escuro** (XPD, XLD, XKD1, XKD2).
 
-  Comece por [`validacao/LEIA-ME.md`](validacao/LEIA-ME.md).
+  As células são ligadas por nome de rede, e o esquemático mostra o tipo e o W/L de cada transistor. Serve de guia para redesenhar o circuito no Virtuoso; é gerado por `sim/figs/esq_coldstart_blocos.py`.
+
+  O esquemático já mostra a versão para o **IHP SG13G2**, o PDK do Virtuoso. Esse PDK não tem transistor nativo, então o regulador (célula 2) mudou em relação à prova em SKY130. O netlist IHP do regulador está em [`sim/ihp/blocos/cs_regulador_ihp.spice`](../sim/ihp/blocos/cs_regulador_ihp.spice).
+- `validacao/`: **guia para validar no Virtuoso**, em 4 testes complementares:
+  - teste 1: `cs_selecao`, de onde vem VS;
+  - teste 2: `cs_regulador`, de VS para VDD;
+  - teste 3: `cs_desligamento` sobre o regulador já validado, quando VDD desliga;
+  - teste 4: o módulo inteiro, inclusive os cantos de processo.
+
+  Cada teste tem a bancada a montar (`testeN_bancada.png`), os gráficos esperados (`testeN_resultados.png`) e os critérios de aprovação. Comece por [`validacao/LEIA-ME.md`](validacao/LEIA-ME.md).
 
 **Números principais (SKY130, tt, 27 °C):**
 - VDD = 1,84 V (1,83–1,85 V com VBAT de 2,9 a 4,3 V).
 - Consumo próprio de ~27 nA; no escuro, ~32 nA.
 - Limiar de luz: VIN_DC ≈ 0,37 V.
+
+**Regulador no IHP (ngspice, tt, 27 °C):** VDD = 1,655 V (1,64–1,67 V com VS de 2,67 a 4,3 V; 1,51–1,80 V entre cantos e de −20 a 85 °C); consumo próprio de ~58 nA.
 
 Mudanças da v2:
 - detector de escuro;
