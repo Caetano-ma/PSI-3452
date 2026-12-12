@@ -1,0 +1,22 @@
+* Teste 4f (IHP): partida a frio do modulo: VBAT = 0, CTRL = 0 (estado 1-1), VIN_DC = 0,6 V,
+* TRIGGER sobe 0 -> 3,3 V entre 0,1 e 0,2 ms
+.lib cornerMOShv.lib mos_tt
+.lib cornerRES.lib res_typ
+.include resistors_mod.lib
+.include sg13g2_esd.lib
+.include ../blocos/cold_start_ihp.spice
+VTRG trigger 0 PWL(0 0 0.1m 0 0.2m 3.3)
+VIN vin_dc 0 0.6
+X1 0 trigger 0 0 vin_dc vdd cold_start
+RL vdd 0 12meg
+CL vdd 0 10p
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+tran 0.2u 0.6m
+let it = -i(VTRG)
+wrdata ../dados/ihp_t4f.txt v(trigger) v(x1.vs) v(x1.vg) v(vdd) it
+quit
+.endc
+.end

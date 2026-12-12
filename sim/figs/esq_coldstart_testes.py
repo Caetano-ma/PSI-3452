@@ -174,12 +174,12 @@ y = p['VDD'][1]; x = p['VDD'][0] + 1.6
 w(d, p['VDD'], (x, y)); dot(d, (x, y)); carga_r(d, x, y, 'RL = 12 MΩ')
 w(d, (x, y), (x + 2.8, y)); carga_c(d, x + 2.8, y, 'CL = 10 pF')
 medir(d, p['VDD'], 'V(VDD)')
-tabela(d, -9.5, -16.4, 'Casos', CAB, [
-    ('4a', 'DC: VBAT 0→4,5 V', 'estado 0-0 (CTRL = VBAT); VIN_DC = 0,6 V', 'V(VDD), I(VBAT)', 'VDD = 1,83–1,85 V de 2,9 a 4,3 V; I(VBAT) = 180 nA'),
-    ('4b', 'DC: VIN_DC 0→0,8 V', 'estado 0-0; VBAT = 3,7 V', 'V(VDD), I(VBAT)', 'limiar 0,37 V; 32 nA no escuro'),
-    ('4c', 'DC: temperatura', 'estado 0-0; VBAT = 3,7 V', 'V(VDD)', '1,78 → 1,88 V de −20 a 85 °C'),
-    ('4d', 'DC: TRIGGER 0→4,5 V', 'VBAT = 0; CTRL = 0 (estado 1-1)', 'V(VDD), I(TRIGGER)', 'VDD > 1,6 V a partir de 2,57 V'),
+tabela(d, -9.5, -16.4, 'Casos', CAB_IHP, [
+    ('4a', 'DC: VBAT 0→4,5 V', 'estado 0-0 (CTRL = VBAT); VIN_DC = 0,6 V', 'V(VDD), I(VBAT)', 'VDD = 1,64–1,67 V de 2,9 a 4,3 V; I(VBAT) = 196 nA'),
+    ('4b', 'DC: VIN_DC 0→0,8 V', 'estado 0-0; VBAT = 3,7 V', 'V(VDD), I(VBAT)', 'limiar 0,36 V; 53 nA no escuro'),
+    ('4c', 'DC: temperatura', 'estado 0-0; VBAT = 3,7 V', 'V(VDD)', '1,69 → 1,62 V de −20 a 85 °C'),
+    ('4d', 'DC: TRIGGER 0→4,5 V', 'VBAT = 0; CTRL = 0 (estado 1-1)', 'V(VDD), I(TRIGGER)', 'VDD a 90 % com 2,97 V; 1,64 V e 193 nA com 3,3 V'),
     ('4e', 'Transiente 5 ms', 'vpwl: 4 estados + escuro (ver gráfico)', 'V(VDD), I(VBAT), I(TRIGGER)', 'tabela dentro do gráfico'),
-    ('4f', 'Transiente 0,6 ms', 'VBAT = 0; TRIGGER: vpwl 0→3,3 V (0,1–0,2 ms)', 'V(VDD), V(TRIGGER)', 'VDD a 90 % em t ≈ 0,18 ms'),
+    ('4f', 'Transiente 0,6 ms', 'VBAT = 0; TRIGGER: vpwl 0→3,3 V (0,1–0,2 ms)', 'V(VDD), V(TRIGGER)', 'VDD a 90 % em t ≈ 0,19 ms'),
 ], COLS)
 salvar_esq(d, 'csv', 'teste4_bancada.png')

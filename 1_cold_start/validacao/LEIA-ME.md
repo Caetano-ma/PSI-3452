@@ -30,9 +30,11 @@ Cada teste tem dois arquivos nesta pasta:
 
 O teste 4 tem ainda o `teste4_cantos.png`, com os 5 cantos de processo.
 
-> **De onde vêm os números:** os testes 2 e 3 já usam os modelos do **IHP SG13G2**, o PDK do Virtuoso, simulados no ngspice (`sim/ihp/`). Os testes 1 e 4 ainda trazem os números do SKY130.
+**Depois do layout:** os 3 testes com parasitas extraídos estão em [`pos_layout/LEIA-ME.md`](pos_layout/LEIA-ME.md).
+
+> **De onde vêm os números:** os testes 2, 3 e 4 já usam os modelos do **IHP SG13G2**, o PDK do Virtuoso, simulados no ngspice (`sim/ihp/`). Só o teste 1 ainda traz os números do SKY130 (ele já foi aprovado no Virtuoso, e a célula IHP equivalente reproduz o que foi medido lá: VS = 2,68 V vindo do TRIGGER, troca para a bateria em ~3,0 V).
 >
-> O IHP não tem transistor nativo, então o regulador (célula 2) foi redesenhado com um beta-multiplier. Com isso, os testes 1 e 4 diferem um pouco do IHP. No SKY130, os Vth e as fugas são outros, e as correntes em nA são as que mais mudam, porque dependem exponencialmente do Vth.
+> O IHP não tem transistor nativo, então o regulador (célula 2) foi redesenhado com um beta-multiplier. Com isso, o teste 1 difere um pouco do IHP. No SKY130, os Vth e as fugas são outros, e as correntes em nA são as que mais mudam, porque dependem exponencialmente do Vth.
 >
 > O que deve se manter é o **comportamento**: a forma das curvas, quem conduz em cada estado e as relações (VS = TRIGGER − Vd, VDD = VG − Vgs). A coluna "aceitável" das tabelas dá uma faixa razoável. Se o resultado sair dela, ajuste W/L (dicas no fim) antes de seguir para o próximo teste.
 
@@ -162,36 +164,38 @@ O teste 4 tem ainda o `teste4_cantos.png`, com os 5 cantos de processo.
 - `vdc`/`vpwl` em VBAT, TRIGGER, CTRL_LOW, CTRL_HIGH e VIN_DC;
 - RL = 12 MΩ + CL = 10 pF em VDD.
 
-| Caso | Análise | Fontes | Esperado (SKY130 tt) | Repete |
+| Caso | Análise | Fontes | Esperado (IHP SG13G2 tt) | Repete |
 |---|---|---|---|---|
-| 4a | DC: VBAT 0→4,5 V | estado 0-0 (CTRL = VBAT); VIN_DC = 0,6 V; TRIGGER = 0 | VDD = 1,831 / 1,840 / 1,846 V com VBAT = 2,9 / 3,7 / 4,3 V; I(VBAT) = 180 nA | 1a + 2a |
-| 4b | DC: VIN_DC 0→0,8 V | estado 0-0; VBAT = 3,7 V | limiar 0,366 V; I(VBAT) no escuro = 32 nA | 3a |
-| 4c | DC: temperatura −20→85 °C | estado 0-0; VBAT = 3,7 V | VDD 1,784 → 1,883 V | 2c |
-| 4d | DC: TRIGGER 0→4,5 V | VBAT = 0; CTRL = 0 (estado 1-1) | VDD > 1,6 V a partir de TRIGGER = 2,56 V; VDD = 1,829 V e I(TRIGGER) = 178 nA com 3,3 V | 1c + 2a |
+| 4a | DC: VBAT 0→4,5 V | estado 0-0 (CTRL = VBAT); VIN_DC = 0,6 V; TRIGGER = 0 | VDD = 1,644 / 1,655 / 1,670 V com VBAT = 2,9 / 3,7 / 4,3 V; I(VBAT) = 196 nA | 1a + 2a |
+| 4b | DC: VIN_DC 0→0,8 V | estado 0-0; VBAT = 3,7 V | limiar 0,364 V; I(VBAT) no escuro = 52,6 nA | 3a |
+| 4c | DC: temperatura −20→85 °C | estado 0-0; VBAT = 3,7 V | VDD 1,688 → 1,619 V | 2c |
+| 4d | DC: TRIGGER 0→4,5 V | VBAT = 0; CTRL = 0 (estado 1-1) | VDD chega a 90 % do valor final com TRIGGER = 2,97 V; VDD = 1,641 V e I(TRIGGER) = 193 nA com 3,3 V | 1c + 2a |
 | 4e | Transiente 5 ms | `vpwl` (tabela abaixo); TRIGGER = 3,3 V | tabela abaixo | 1d + 3c |
-| 4f | Transiente 0,6 ms | VBAT = 0; CTRL = 0; TRIGGER: `vpwl` 0 V (até 0,1 ms) → 3,3 V (em 0,2 ms) | VDD segue o TRIGGER e chega a 90 % (1,65 V) em t = 0,18 ms; final 1,829 V | 2d |
+| 4f | Transiente 0,6 ms | VBAT = 0; CTRL = 0; TRIGGER: `vpwl` 0 V (até 0,1 ms) → 3,3 V (em 0,2 ms) | VDD segue o TRIGGER e chega a 90 % (1,48 V) em t = 0,19 ms; final 1,641 V | 2d |
 
 **PWL do 4e** (trechos de 1 ms, bordas de 10 µs):
 
 | Trecho | VBAT | CTRL_LOW | CTRL_HIGH | VIN_DC | VS | VDD | I(VBAT) | I(TRIGGER) |
 |---|---|---|---|---|---|---|---|---|
-| 0-0 normal | 3,7 | 3,7 | 3,7 | 0,6 | 3,70 | 1,84 | 180 nA | 0 |
-| 1-0 bateria baixa | 2,8 | 0 | 2,8 | 0,6 | 2,74 | 1,83 | 0 | 178 nA |
-| 0-1 bateria cheia | 4,3 | 4,3 | 0 | 0,6 | 4,30 | **0** | 39 nA | 0 |
-| 1-1 bateria morta | 0 | 0 | 0 | 0,6 | 2,74 | 1,83 | 0 | 178 nA |
-| 0-0 no escuro | 3,7 | 3,7 | 3,7 | **0** | 3,70 | **0** | 32 nA | 0 |
+| 0-0 normal | 3,7 | 3,7 | 3,7 | 0,6 | 3,70 | 1,655 | 196 nA | 0 |
+| 1-0 bateria baixa | 2,8 | 0 | 2,8 | 0,6 | 2,68 | 1,64 | 0 | 193 nA |
+| 0-1 bateria cheia | 4,3 | 4,3 | 0 | 0,6 | 4,30 | **0** | 61 nA | 0 |
+| 1-1 bateria morta | 0 | 0 | 0 | 0,6 | 2,68 | 1,64 | 0 | 193 nA |
+| 0-0 no escuro | 3,7 | 3,7 | 3,7 | **0** | 3,70 | **0** | 53 nA | 0 |
 
-**Cantos de processo:** [`teste4_cantos.png`](teste4_cantos.png) repete 4a–4d nos cantos tt, ff, ss, fs e sf. A tabela no pé da figura é a faixa a esperar no Virtuoso:
+**Cantos de processo:** [`teste4_cantos.png`](teste4_cantos.png) repete 4a–4d nos cantos de MOS tt, ff, ss, fs e sf (resistor típico). A tabela no pé da figura é a faixa a esperar no Virtuoso:
 
 | | Faixa nos 5 cantos (27 °C) |
 |---|---|
-| VDD @ VBAT 3,7 V | 1,809 – 1,869 V |
-| I(VBAT) @ 3,7 V | 161 – 229 nA |
-| Limiar VIN_DC | 0,345 – 0,375 V |
-| I(VBAT) no escuro | 11,8 – 91 nA |
-| TRIGGER mínimo | 2,51 – 2,62 V |
+| VDD @ VBAT 3,7 V | 1,543 – 1,762 V |
+| I(VBAT) @ 3,7 V | 186 – 204 nA |
+| Limiar VIN_DC | 0,301 – 0,425 V |
+| I(VBAT) no escuro | 52,4 – 52,7 nA |
+| TRIGGER mínimo (VDD a 90 %) | 2,79 – 3,14 V |
+| VDD @ TRIGGER 3,3 V | 1,529 – 1,700 V |
 
-VDD e o limiar mudam pouco. As correntes de nA variam até ~8× entre os cantos, porque dependem do Vth do nativo. Isso também é de se esperar no seu PDK.
+- **Correntes quase fixas:** variam pouco entre os cantos, porque agora são definidas pelo β-multiplier, ou seja, pelo resistor, e não pelo Vth de um nativo, como no SKY130, onde variavam ~8×.
+- **VDD e limiar variam mais:** seguem o Vth dos NMOS HV da pilha, do seguidor e do XLD.
 
 ---
 
@@ -218,9 +222,9 @@ VDD e o limiar mudam pouco. As correntes de nA variam até ~8× entre os cantos,
   - `cs_t2`, `cs_t2_tran`;
   - `cs_t3`, `cs_t3_tran`;
   - `cs_t4_dc_<canto>`, `cs_t4_estados`, `cs_t4_partida`, `cs_t4_eq` (equivalência hierárquico × plano).
-- **Versão IHP** (testes 2 e 3), em `sim/ihp/`:
-  - células: [`cs_regulador_ihp.spice`](../../sim/ihp/blocos/cs_regulador_ihp.spice) e [`cs_desligamento_ihp.spice`](../../sim/ihp/blocos/cs_desligamento_ihp.spice);
-  - testbenches em `sim/ihp/tb/`: `ihp_t2`, `ihp_t2_tran`, `ihp_t3`, `ihp_t3_tran`, rodados de dentro dessa pasta por causa do `.spiceinit` com os modelos do IHP.
+- **Versão IHP** (testes 2, 3 e 4), em `sim/ihp/`:
+  - células: [`cs_selecao_ihp.spice`](../../sim/ihp/blocos/cs_selecao_ihp.spice) (diodo `diodevdd_2kv`), [`cs_regulador_ihp.spice`](../../sim/ihp/blocos/cs_regulador_ihp.spice), [`cs_desligamento_ihp.spice`](../../sim/ihp/blocos/cs_desligamento_ihp.spice) e o módulo [`cold_start_ihp.spice`](../../sim/ihp/blocos/cold_start_ihp.spice);
+  - testbenches em `sim/ihp/tb/`: `ihp_t1` (conferência da célula 1), `ihp_t2`, `ihp_t2_tran`, `ihp_t3`, `ihp_t3_tran`, `ihp_t4_dc_<canto>`, `ihp_t4_estados`, `ihp_t4_partida`, rodados de dentro dessa pasta por causa do `.spiceinit` com os modelos do IHP.
 - **Figuras:** em `sim/figs/`, depois de rodar `ngspice -b` nos testbenches:
   - `python esq_coldstart_testes.py` gera as bancadas;
   - `python graficos_cs_testes.py` gera os resultados.

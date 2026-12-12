@@ -274,6 +274,21 @@ Netlist: [`sim/ihp/blocos/cs_regulador_ihp.spice`](../sim/ihp/blocos/cs_regulado
   - corpos de NMOS ligados na fonte;
   - terminal de corpo implícito do `rhigh`;
   - limites do PCell (L máximo, campo m).
+- **10/12/2026, teste 3a aprovado (3ª rodada).** Limiar do detector de escuro em VIN ≈ 0,424 / 0,355 / 0,262 V a −20 / 27 / 85 °C, cerca de 10 mV abaixo do gabarito ngspice (0,432 / 0,366 / 0,274 V). I(VS) no escuro e com luz bate com o gabarito a ~1 nA. Duas rodadas reprovadas antes:
+  - **1ª:** dentro da célula Escuro, o dreno do XLD ia para uma rede interna que acionava os gates do XKD1/XKD2, em vez de ir para dk; o XKD2 drenava VG; e faltava o pino VDD. Sintoma: o detector nunca agia, e I(VS) ficava ~5 nA abaixo do valor com luz (o XPD não tinha por onde conduzir).
+  - **2ª:** no TB, o fio do VIN_DC tinha um ponto de solda numa vertical de GND, e o gate do XLD ficava sempre em 0. Sintoma: "escuro" para qualquer VIN, com consumo idêntico ao do gabarito no escuro.
+  - Lição: com fios cruzando, um ponto de solda acidental vira curto. Usar wire labels nas redes que atravessam o esquemático.
+- **10/12/2026, teste 3b aprovado na 1ª rodada.** O desligamento do estado 0-1 é um AND: com CTRL_LOW = NHIGH = 3,7 V, VDD = 0 e I(VS) ≈ 57,6 nA (gabarito: 57,9 nA). Com só um dos dois sinais alto, VDD fica em ~1,66 V. As chaves comutam com NHIGH ≈ 0,5 V, valor que a varredura fina no ngspice também dá (0,48–0,51 V).
+- **10/12/2026, teste 3c aprovado: teste 3 completo.** Nos 5 trechos (luz, escuro, luz, estado 0-1, luz), VDD = 1,66 / 0 / 1,66 / 0 / 1,66 V. DK sobe só no escuro, e no estado 0-1 quem desliga é o bloco F, com DK baixo. O consumo bate com o gabarito: ~196 / 53 / 196 / 58 / 196 nA, com pico de ~1,5 µA na religação. No escuro, VDD desliga ~9,5 µs depois da borda do VIN; o ngspice dá 11,4 µs. A diferença de ~15 % é aceitável, porque o tempo depende de carregar capacitâncias de poucos fF com ~5 nA.
+  - **Problema de montagem:** a 1ª rodada parou em 3 ms sem convergir. A bancada não tinha o símbolo `gnd` (nó 0 do Spectre): a rede "GND" era só um nome. Nos testes DC isso passou despercebido, porque as diferenças de tensão saíam certas, mas no degrau de 3,7 V do NHIGH o circuito inteiro "pulou" ~10 V em relação ao nó 0. Lição: toda bancada precisa do `gnd` da analogLib, e o aviso SPECTRE-470 ("No ground node") deve ser tratado como erro.
+- **12/12/2026, teste 4 aprovado: Cold-Start inteiro validado no Virtuoso.** O módulo `cold_start_unit` junta as 3 células, e a bancada `cold_start_tb` cobre os 6 casos. Tudo bate com o gabarito IHP (ngspice tt), com VDD ~6–10 mV acima, o mesmo desvio do seguidor visto no teste 2:
+  - **4a:** VDD = 1,65 / 1,66 / 1,68 V com VBAT = 2,9 / 3,7 / 4,3 V; regula a partir de ~2,55 V; I(VBAT) ≈ 195 nA.
+  - **4b:** limiar em VIN_DC ≈ 0,355 V; 52,5 nA no escuro.
+  - **4c:** VDD de 1,694 a 1,625 V entre −20 e 85 °C; I(VBAT) de 185,5 a 214 nA.
+  - **4d:** bateria morta: VDD chega a 90 % com TRIGGER ≈ 3,0 V; I(TRIGGER) = 193 nA com 3,3 V; a bateria morta recebe só ~15 pA de fuga.
+  - **4e:** marcadores no meio dos 5 trechos: I(VBAT) = 196,3 nA / 35 pA / 61,7 nA / 6 pA / 52,6 nA; I(TRIGGER) = 0 / 193,3 / 0 / 193,4 / 0 nA. Picos de até ~410 µA por ~3 µs nas trocas, iguais aos do ngspice, causados pelas rampas simultâneas de VBAT e CTRL da bancada.
+  - **4f:** partida a frio com VDD a 90 % em ~186 µs (ngspice: 191 µs), sem sobressinal.
+  - Único problema de montagem: `OSSHNL-109` (célula salva sem Check and Save). Correção: *Check → Hierarchy* na bancada antes de simular.
 
 ---
 
@@ -289,9 +304,15 @@ Netlist: [`sim/ihp/blocos/cs_regulador_ihp.spice`](../sim/ihp/blocos/cs_regulado
 ## Pendências
 
 - [x] Montar o novo `cs_regulador` no Virtuoso e repetir os casos 2a–2d (aprovados em 10/12/2026).
-- [ ] Teste 3 no Virtuoso.
+- [x] Teste 3 no Virtuoso (3a–3c aprovados em 10/12/2026).
 - [x] Refazer no IHP os gabaritos dos testes 2 e 3. O detector de escuro funciona sem mudanças: limiar de 0,37 V a 27 °C, igual ao do SKY130 (10/12/2026).
-- [ ] Refazer no IHP o gabarito do teste 4 (módulo completo e cantos).
+- [x] Refazer no IHP o gabarito do teste 4 (módulo completo e cantos), em 10/12/2026:
+  - a célula 1 ganhou versão IHP (`cs_selecao_ihp.spice`, com o diodo `diodevdd_2kv`), que reproduz o teste 1 medido no Virtuoso;
+  - tt: VDD = 1,655 V, I(VBAT) = 196 nA, 53 nA no escuro, 61 nA no estado 0-1, partida a 90 % em 0,19 ms;
+  - nos 5 cantos de MOS: VDD de 1,54 a 1,76 V, e as correntes quase não mudam (186–204 nA; 52,4–52,7 nA no escuro), porque o β-multiplier depende do resistor, não do Vth;
+  - o critério "TRIGGER mínimo" passou de "VDD > 1,6 V" para "VDD a 90 % do valor final", porque nos cantos ff e fs o VDD final fica abaixo de 1,6 V.
+- [x] Teste 4 no Virtuoso (4a–4f aprovados em 12/12/2026).
+- [ ] Layout do `cold_start_unit` (DRC e LVS limpos), extração de parasitas e os 3 testes pós-layout (P1 DC, P2 estados, P3 partida), definidos em 12/12/2026 em [`1_cold_start/validacao/pos_layout/LEIA-ME.md`](../1_cold_start/validacao/pos_layout/LEIA-ME.md). Gabarito ngspice em `sim/ihp/tb/ihp_pos_*.spice`.
 - [ ] Renomear o pino `CRTL_LOW` → `CTRL_LOW` na célula `cs_selecao`.
 - [ ] Oscilador, referência de tensão e comparador: substituir as fontes com nativo antes de levá-los ao Virtuoso.
 - [ ] Pendências herdadas da v2: histerese do detector de escuro; R_in com meia luz; fuga do Schottky real; Monte Carlo.

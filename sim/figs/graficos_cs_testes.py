@@ -4,7 +4,8 @@ Saida: 1_cold_start/validacao/teste*_resultados.png e teste4_cantos.png
 
 Os testes 2 e 3 usam os modelos do IHP SG13G2 (PDK do Virtuoso), simulados por
 sim/ihp/tb/ihp_t2*.spice e ihp_t3*.spice -> sim/ihp/dados/ihp_t*.txt.
-Os testes 1 e 4 ainda sao do SKY130.
+Os testes 1 e 4 tambem: o teste 4 usa sim/ihp/tb/ihp_t4*.spice (modulo
+sim/ihp/blocos/cold_start_ihp.spice). O teste 1 ainda e do SKY130.
 """
 from util import *
 
@@ -265,7 +266,7 @@ def teste4():
     p1 = fig.add_subplot(gs[0, :]); p2 = fig.add_subplot(gs[1, :], sharex=p1)
     p3 = fig.add_subplot(gs[2, 0]); p4 = fig.add_subplot(gs[2, 1])
 
-    d = ler('cs_t4e.txt'); t = d['_x'] * ms
+    d = ler_ihp('cs_t4e.txt'); t = d['_x'] * ms
     segs = [(0, 1, '0-0  normal\nVBAT = 3,7'), (1, 2, '1-0  LOW\nVBAT = 2,8'), (2, 3, '0-1  HIGH\nVBAT = 4,3'),
             (3, 4, '1-1  bat. morta\nVBAT = 0'), (4, 5, 'escuro\nVIN_DC = 0')]
     faixas(p1, segs, y_txt=4.75, escuro=(segs[-1][2],)); faixas(p2, segs, escuro=(segs[-1][2],))
@@ -287,7 +288,7 @@ def teste4():
     p2.legend(loc='upper left', fontsize=8, bbox_to_anchor=(0.0, 0.8))
     plt.setp(p1.get_xticklabels(), visible=False)
 
-    f = ler('cs_t4f.txt'); tf = f['_x'] * ms
+    f = ler_ihp('cs_t4f.txt'); tf = f['_x'] * ms
     p3.plot(tf, f['v(trigger)'], color='#888', lw=1.4, ls=':', label='V(TRIGGER)')
     p3.plot(tf, f['v(x1.vs)'], color=C[1], lw=1.6, ls='--', label='VS (interno)')
     p3.plot(tf, f['v(vdd)'], color=C[0], lw=2.2, label='V(VDD)')
@@ -316,10 +317,10 @@ def teste4():
         elif float(linhas[r - 1][2].replace(',', '.')) < 0.5:
             cel.set_facecolor('#fbe3e6')
     p4.set_title('4e. Valores por estado (meio de cada intervalo)')
-    p4.text(0.5, 0.05, 'OK se: VDD ≈ 1,83–1,84 V nos estados 0-0, 1-0 e 1-1;\nVDD = 0 em 0-1 (HIGH) e no escuro, com I(VBAT) < 40 nA',
+    p4.text(0.5, 0.05, 'OK se: VDD ≈ 1,64–1,66 V nos estados 0-0, 1-0 e 1-1;\nVDD = 0 em 0-1 (HIGH) e no escuro, com I(VBAT) < 65 nA',
             transform=p4.transAxes, ha='center', fontsize=8,
             bbox=dict(boxstyle='round,pad=0.35', fc='#f6f6f6', ec='#999', lw=0.8))
-    fig.suptitle('Teste 4: módulo cold_start completo. Resultados esperados (SKY130 tt, 27 °C; RL = 12 MΩ, CL = 10 pF)',
+    fig.suptitle('Teste 4: módulo cold_start completo. Resultados esperados (IHP SG13G2 tt, 27 °C; RL = 12 MΩ, CL = 10 pF)',
                  fontweight='bold')
     salvar(fig, 'csv', 'teste4_resultados.png')
 
@@ -333,7 +334,7 @@ def teste4_cantos():
     linhas = []
     for k in CANTOS:
         cor, ls = EST_CANTO[k]; lw = 2.2 if k == 'tt' else 1.5
-        a, b, c, e = (ler(f'cs_t4{x}_{k}.txt') for x in 'abcd')
+        a, b, c, e = (ler_ihp(f'cs_t4{x}_{k}.txt') for x in 'abcd')
         p1.plot(a['_x'], a['v(vdd)'], color=cor, ls=ls, lw=lw, label=k)
         p5.plot(a['_x'], a['ib'] * nA, color=cor, ls=ls, lw=lw, label=k)
         p2.plot(b['_x'], b['v(vdd)'], color=cor, ls=ls, lw=lw, label=k)
@@ -342,7 +343,7 @@ def teste4_cantos():
         linhas.append([k] + [fmt(at(a, 'v(vdd)', v), 3) for v in (2.9, 3.7, 4.3)] +
                       [fmt(at(a, 'ib', 3.7) * nA, 0), fmt(cruza(b['_x'], b['v(vdd)'], 0.9), 3),
                        fmt(at(b, 'ib', 0) * nA, 1), fmt(at(c, 'v(vdd)', -20), 3), fmt(at(c, 'v(vdd)', 85), 3),
-                       fmt(cruza(e['_x'], e['v(vdd)'], 1.6), 2), fmt(at(e, 'v(vdd)', 3.3), 3),
+                       fmt(cruza(e['_x'], e['v(vdd)'], 0.9 * e['v(vdd)'][-1]), 2), fmt(at(e, 'v(vdd)', 3.3), 3),
                        fmt(at(e, 'it', 3.3) * nA, 0)])
     p1.set(xlabel='V(VBAT) (V)', ylabel='V(VDD) (V)', xlim=(0, 4.5), ylim=(0, 2.1), title='4a. VDD × VBAT (estado 0-0)')
     p5.set(xlabel='V(VBAT) (V)', ylabel='I(VBAT) (nA)', xlim=(0, 4.5), title='4a. Consumo da bateria (estado 0-0)')
@@ -366,9 +367,9 @@ def teste4_cantos():
         elif linhas[r - 1][0] == 'tt':
             cel.set_text_props(weight='bold')
     p6.set_title('Faixa aceitável no Virtuoso: o resultado deve cair entre os cantos (tensões em V)')
-    p6.text(0.5, 0.0, 'limiar: VIN_DC em que VDD passa de 0,9 V;  TRIGGER mín.: menor TRIGGER com VDD > 1,6 V',
+    p6.text(0.5, 0.0, 'limiar: VIN_DC em que VDD passa de 0,9 V;  TRIGGER mín.: menor TRIGGER com VDD a 90 % do valor em TRIGGER = 4,5 V',
             transform=p6.transAxes, ha='center', fontsize=8, color='#444')
-    fig.suptitle('Teste 4: módulo cold_start nos 5 cantos de processo (27 °C; RL = 12 MΩ)', fontweight='bold')
+    fig.suptitle('Teste 4: módulo cold_start nos 5 cantos de processo (IHP SG13G2, 27 °C; RL = 12 MΩ)', fontweight='bold')
     salvar(fig, 'csv', 'teste4_cantos.png')
 
 

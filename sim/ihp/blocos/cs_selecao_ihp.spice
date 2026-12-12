@@ -1,0 +1,18 @@
+* cs_selecao para o IHP SG13G2 (mesma topologia da versao SKY130)
+* Pinos: vbat trigger ctrl_low ctrl_high vs nhigh
+* PMOS com n-well em VS, NMOS com corpo em GND (no 0)
+* Diodo serie do TRIGGER: diodevdd_2kv (ESD do IHP); pinos VDD PAD VSS =
+* catodo, anodo, substrato -> PAD = trigger, VDD = trd, VSS = GND
+* (precisa de .include sg13g2_esd.lib)
+.subckt cs_selecao vbat trigger ctrl_low ctrl_high vs nhigh
+* A. inversores de CTRL_LOW e CTRL_HIGH, alimentados por VS
+XILN nlow  ctrl_low  0  0  sg13_hv_nmos w=1u l=1u
+XILP nlow  ctrl_low  vs vs sg13_hv_pmos w=1u l=1u
+XIHN nhigh ctrl_high 0  0  sg13_hv_nmos w=1u l=1u
+XIHP nhigh ctrl_high vs vs sg13_hv_pmos w=1u l=1u
+* B. chave VBAT -> VS (liga com nlow = 0) e chave TRIGGER -> VS (liga com
+*    CTRL_LOW = 0), com diodo serie no TRIGGER; n-well das chaves em VS
+XSB vs nlow vbat vs        sg13_hv_pmos w=10u l=0.5u
+XDTR trd trigger 0         diodevdd_2kv
+XST vs ctrl_low trd vs     sg13_hv_pmos w=10u l=0.5u
+.ends
