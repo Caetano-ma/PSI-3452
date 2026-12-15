@@ -15,6 +15,7 @@
   - teste 4: o módulo inteiro, inclusive os cantos de processo.
 
   Cada teste tem a bancada a montar (`testeN_bancada.png`), os gráficos esperados (`testeN_resultados.png`) e os critérios de aprovação. Comece por [`validacao/LEIA-ME.md`](validacao/LEIA-ME.md).
+- `virtuoso/`: a **biblioteca Cadence** do Cold-Start (IHP SG13G2), com esquemáticos, símbolos, layouts dos 7 blocos e do módulo, e a vista extraída `av_extracted`. Os testes 1–4 foram aprovados no Virtuoso, e os casos 4a, 4e e 4f também com os parasitas extraídos. Veja [`virtuoso/LEIA-ME.md`](virtuoso/LEIA-ME.md).
 
 **Números principais (SKY130, tt, 27 °C):**
 - VDD = 1,84 V (1,83–1,85 V com VBAT de 2,9 a 4,3 V).

@@ -30,7 +30,7 @@ Cada teste tem dois arquivos nesta pasta:
 
 O teste 4 tem ainda o `teste4_cantos.png`, com os 5 cantos de processo.
 
-**Depois do layout:** os 3 testes com parasitas extraídos estão em [`pos_layout/LEIA-ME.md`](pos_layout/LEIA-ME.md).
+**Depois do layout:** os casos 4a, 4e e 4f refeitos com os parasitas extraídos estão em [`pos_layout/LEIA-ME.md`](pos_layout/LEIA-ME.md).
 
 > **De onde vêm os números:** os testes 2, 3 e 4 já usam os modelos do **IHP SG13G2**, o PDK do Virtuoso, simulados no ngspice (`sim/ihp/`). Só o teste 1 ainda traz os números do SKY130 (ele já foi aprovado no Virtuoso, e a célula IHP equivalente reproduz o que foi medido lá: VS = 2,68 V vindo do TRIGGER, troca para a bateria em ~3,0 V).
 >

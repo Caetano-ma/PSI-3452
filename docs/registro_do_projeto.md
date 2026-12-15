@@ -290,6 +290,35 @@ Netlist: [`sim/ihp/blocos/cs_regulador_ihp.spice`](../sim/ihp/blocos/cs_regulado
   - **4f:** partida a frio com VDD a 90 % em ~186 µs (ngspice: 191 µs), sem sobressinal.
   - Único problema de montagem: `OSSHNL-109` (célula salva sem Check and Save). Correção: *Check → Hierarchy* na bancada antes de simular.
 
+### 6.5 Layout (IHP SG13G2, Layout XL)
+
+Layout feito bloco a bloco (bias/β-multiplier, desliga, escuro, seletor de fonte) e depois no módulo, com DRC (IHP) e LVS (PVS) célula por célula. Concluído em 15/12/2026. Problemas encontrados, que valem como regra para os próximos módulos:
+
+| Problema | Causa | Correção |
+|---|---|---|
+| DRC: contato de gate sobre `Activ` / a menos de 0,14 µm dele | Os PCells do IHP não trazem contato de gate | Estender o `GatPoly` para fora do ativo e pôr o contato poli–Metal1 a ≥ 0,14 µm do `Activ` |
+| DRC: P+ ou N+ a mais de 20 µm de um tap (latch-up) | Os PCells não trazem contato de corpo | `ntap1` dentro do NWell (ligado em VS) e `ptap1` ao lado dos NMOS (ligado em GND); taps compridos acompanhando as fileiras |
+| LVS: VS aberto, redes de NWell soltas | Cada PMOS no seu próprio NWell; metal por cima não liga o poço | Um NWell único cobrindo todos os PMOS e o `ntap1`; conferir com *Mark Net* |
+| LVS: `ntap1` como instância sem par | O deck do IHP extrai o tap como dispositivo | Pôr o símbolo `ntap1` (ou `ptap1`) também no esquemático |
+| LVS: pinos sem label / *Unattached port label* | Label numa camada inválida (`prBoundary`) ou com a origem sobre metal de dentro de um PCell | Label em `Metal1 text` com a origem sobre uma trilha de `Metal1 drawing` desenhada no próprio nível; apagar terminais "fantasmas" (*Check → Against Source*) |
+| LVS: curto GND–TRIGGER no seletor de fonte | Ligação do TRIGGER encostando no GND (o `diodevdd_2kv` tem anel de Metal1 no substrato) | Corrigido; cruzamentos com o anel ou com o GND em Metal2 |
+
+Lição geral do LVS: um único dispositivo ou pino errado faz o relatório parecer "tudo errado"; corrigir primeiro dispositivos e pinos, depois redes.
+
+### 6.6 Validação pós-layout
+
+Extração só de capacitâncias, **desacoplada** (Quantus a partir do PVS, `c_only_decoupled`: cada capacitância parasita vai para o GND, sem acoplamento entre redes), na vista `av_extracted` do `cold_start_unit`. A biblioteca está em [`1_cold_start/virtuoso/`](../1_cold_start/virtuoso/). Em vez de trocar a bancada entre esquemático e extraído, foram refeitos só os 3 casos mais representativos do teste 4, com a vista extraída, e comparados lado a lado com as capturas pré-layout (detalhes em [`1_cold_start/validacao/virtuoso/LEIA-ME.md`](../1_cold_start/validacao/virtuoso/LEIA-ME.md)):
+
+| Caso | Resultado com parasitas |
+|---|---|
+| 4a (DC × VBAT) | Curvas iguais às do pré-layout, como esperado em DC com extração só C: a netlist do layout está ligada certo |
+| 4e (5 estados) | Patamares iguais (≤ 0,3 mV, ≤ 0,2 nA) e picos iguais; religação em 3 ms passou de ~25 µs para ~60–70 µs (critério < 100 µs); sem desligamento falso |
+| 4f (partida a frio) | Parte sozinho; 90 % em ~194 µs (pré: ~186 µs), sem sobressinal, sem o salto inicial de VDD e sem o pico de 1,25 µA; final 1,65 V e ~193 nA |
+
+**Conclusão (15/12/2026): o Cold-Start continua funcionando depois do layout.** As capacitâncias só deixam as transições um pouco mais lentas.
+
+Problemas de montagem: a config view criada com o template errado gerou netlist vazia (`OSSHNL-116` e depois `SPECTRE-4080`). Solução mais simples: rodar do esquemático com `av_extracted` antes de `schematic` na *Switch View List*. Na 1ª rodada do 4e, um par errado na `vpwl` de VIN_DC fez VIN cair em rampa; o módulo desligou em VIN ≈ 0,35 V, o mesmo limiar do pré-layout.
+
 ---
 
 ## Lições do processo (para o relatório)
@@ -312,7 +341,9 @@ Netlist: [`sim/ihp/blocos/cs_regulador_ihp.spice`](../sim/ihp/blocos/cs_regulado
   - nos 5 cantos de MOS: VDD de 1,54 a 1,76 V, e as correntes quase não mudam (186–204 nA; 52,4–52,7 nA no escuro), porque o β-multiplier depende do resistor, não do Vth;
   - o critério "TRIGGER mínimo" passou de "VDD > 1,6 V" para "VDD a 90 % do valor final", porque nos cantos ff e fs o VDD final fica abaixo de 1,6 V.
 - [x] Teste 4 no Virtuoso (4a–4f aprovados em 12/12/2026).
-- [ ] Layout do `cold_start_unit` (DRC e LVS limpos), extração de parasitas e os 3 testes pós-layout (P1 DC, P2 estados, P3 partida), definidos em 12/12/2026 em [`1_cold_start/validacao/pos_layout/LEIA-ME.md`](../1_cold_start/validacao/pos_layout/LEIA-ME.md). Gabarito ngspice em `sim/ihp/tb/ihp_pos_*.spice`.
+- [x] Layout dos blocos do Cold-Start com DRC e LVS limpos (15/12/2026; ver 6.5).
+- [x] Extração de parasitas do `cold_start_unit` e validação pós-layout com os casos 4a, 4e e 4f na vista extraída (aprovada em 15/12/2026; ver 6.6 e [`pos_layout/LEIA-ME.md`](../1_cold_start/validacao/pos_layout/LEIA-ME.md)).
+- [ ] Pós-layout, opcional: marcadores de VDD no 4a extraído (2,9 / 3,7 / 4,3 V) e zoom da religação em 3 ms do 4e, para ter os números exatos no relatório; refazer o 4e com extração C **acoplada**, plotando DK e VG, para cobrir o acoplamento de bordas rápidas (a extração feita foi desacoplada).
 - [ ] Renomear o pino `CRTL_LOW` → `CTRL_LOW` na célula `cs_selecao`.
 - [ ] Oscilador, referência de tensão e comparador: substituir as fontes com nativo antes de levá-los ao Virtuoso.
 - [ ] Pendências herdadas da v2: histerese do detector de escuro; R_in com meia luz; fuga do Schottky real; Monte Carlo.
