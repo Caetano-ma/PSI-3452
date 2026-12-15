@@ -1,0 +1,31 @@
+* cs_regulador para o IHP SG13G2 (sem transistor nativo)
+* Bloco C: fonte de nA por beta-multiplier (fraca inversao) + partida
+* Bloco D: pilha de 3 diodos NMOS HV (estreitos e longos: pouca deriva termica);
+*          cada diodo = 2 NMOS W0.5/L10 em serie com os gates juntos (equivale a L = 20,
+*          que o PCell do Virtuoso nao aceita)
+* Bloco E: seguidor NMOS HV
+* Pinos: vs vg dk vdd   (PMOS com corpo em VS, NMOS com corpo em GND)
+.subckt cs_regulador vs vg dk vdd
+* --- C1: referencia beta-multiplier: I ~ n*UT*ln(8)/R ~ 20 nA por ramo
+XP3 a a vs vs sg13_hv_pmos w=2u l=4u
+XP4 b a vs vs sg13_hv_pmos w=2u l=4u
+XN1 b b 0 0 sg13_hv_nmos w=2u l=4u
+XN2 a b r 0 sg13_hv_nmos w=16u l=4u ng=8   ; = 8 x (2u/4u)
+XR r 0 0 rhigh w=0.5u l=1000u b=0   ; R = 2,96 MOhm no modelo IHP
+* --- C2: partida (liga XSU enquanto a referencia esta parada)
+XSC c a vs vs sg13_hv_pmos w=1u l=4u
+XSL c 0 0 0 sg13_hv_nmos w=4u l=1u
+XSU b c vs vs sg13_hv_pmos w=1u l=1u
+* --- C3: saidas do espelho
+XPM vg a vs vs sg13_hv_pmos w=1u l=4u
+XPD dk a vs vs sg13_hv_pmos w=1u l=8u
+* --- D: pilha de 3 diodos (2 transistores em serie por diodo)
+XD1A vg vg m1 0 sg13_hv_nmos w=0.5u l=10u
+XD1B m1 vg n1 0 sg13_hv_nmos w=0.5u l=10u
+XD2A n1 n1 m2 0 sg13_hv_nmos w=0.5u l=10u
+XD2B m2 n1 n2 0 sg13_hv_nmos w=0.5u l=10u
+XD3A n2 n2 m3 0 sg13_hv_nmos w=0.5u l=10u
+XD3B m3 n2 0 0 sg13_hv_nmos w=0.5u l=10u
+* --- E: seguidor
+XMF vs vg vdd 0 sg13_hv_nmos w=40u l=1u
+.ends

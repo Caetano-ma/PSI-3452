@@ -1,9 +1,6 @@
 # Dados brutos de simulação (regeráveis rodando os testbenches em sim/)
 sim/**/*.txt
 sim/**/*.log
-# Rascunhos de varredura do oscilador
-sim/02_oscilador/var/
-sim/02_oscilador/var2/
 # Python
 __pycache__/
 *.pyc

@@ -1,0 +1,23 @@
+* Teste 2a com o regulador ORIGINAL (nativos trocados por nmosHV), para comparar com o Virtuoso
+.lib cornerMOShv.lib mos_tt
+.subckt reg_orig vs vg dk vdd
+XMB nb 0 0 0 sg13_hv_nmos w=10u l=4u
+XPB nb nb vs vs sg13_hv_pmos w=2u l=4u
+XPM vg nb vs vs sg13_hv_pmos w=2u l=4u
+XPD dk nb vs vs sg13_hv_pmos w=1u l=8u
+XD1 vg vg n1 0 sg13_hv_nmos w=6u l=1u
+XD2 n1 n1 n2 0 sg13_hv_nmos w=6u l=1u
+XD3 n2 n2 0 0 sg13_hv_nmos w=6u l=1u
+XMF vs vg vdd 0 sg13_hv_nmos w=10u l=4u
+.ends
+VS vs 0 3.7
+VDK dk 0 0
+X1 vs vg dk vdd reg_orig
+RL vdd 0 12meg
+.control
+dc VS 0 4.5 0.05
+let is = -i(VS)
+wrdata ../dados/ihp_t2a_orig.txt v(vdd) v(vg) is
+quit
+.endc
+.end

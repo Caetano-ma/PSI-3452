@@ -1,0 +1,16 @@
+* Teste do setup IHP: Id x Vgs do nmosHV e pmosHV (W=10u L=4u), Vds = 1 V
+.lib cornerMOShv.lib mos_tt
+XN dn g 0 0 sg13_hv_nmos w=10u l=4u ng=1
+XP dp gp 0 0 sg13_hv_pmos w=10u l=4u ng=1
+VDN dn 0 1
+VG g 0 0
+VDP dp 0 -1
+EGP gp 0 g 0 -1
+.control
+dc VG 0 1.5 0.01
+let idn = -i(VDN)
+let idp = i(VDP)
+wrdata ../dados/ihp_mos.txt idn idp
+quit
+.endc
+.end

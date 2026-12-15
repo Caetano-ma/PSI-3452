@@ -1,0 +1,30 @@
+* Teste 2: cs_regulador (blocos C + D + E). VS forcado; dk em 0 V por fonte
+* (amperimetro; emula a luz, quando o detector segura dk em ~0)
+.lib "C:/Users/caean/EDA/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+.include "../../blocos/coldstart_blocos.spice"
+VS vs 0 3.7
+VDK dk 0 0
+X2 vs vg dk vdd cs_regulador
+RL vdd 0 12meg
+ILD vdd 0 0
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+* 2a: regulacao de linha (VS de 0 a 4,5 V), carga 12 MOhm (~0,15 uA)
+dc VS 0 4.5 0.01
+let is = -i(VS)
+let idk = i(VDK)
+wrdata ../dados/cs_t2a.txt v(vdd) v(vg) is idk
+* 2c: temperatura (VS = 3,7 V)
+dc temp -20 85 1
+let is = -i(VS)
+let idk = i(VDK)
+wrdata ../dados/cs_t2c.txt v(vdd) v(vg) is idk
+* 2b: regulacao de carga (fonte de corrente em VDD, sem o resistor)
+alter RL = 1e15
+dc ILD 0.01u 20u 0.01u
+wrdata ../dados/cs_t2b.txt v(vdd) v(vg)
+quit
+.endc
+.end

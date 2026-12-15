@@ -1,0 +1,12 @@
+* Modulo Cold-Start para o IHP SG13G2: as 3 celulas (mesmos pinos da versao
+* SKY130 em sim/blocos/coldstart_blocos.spice). Inclui as tres celulas IHP.
+* O testbench precisa carregar: cornerMOShv.lib, cornerRES.lib,
+* resistors_mod.lib e sg13g2_esd.lib.
+.include cs_selecao_ihp.spice
+.include cs_regulador_ihp.spice
+.include cs_desligamento_ihp.spice
+.subckt cold_start vbat trigger ctrl_low ctrl_high vin_dc vdd
+X1 vbat trigger ctrl_low ctrl_high vs nhigh   cs_selecao
+X2 vs vg dk vdd                               cs_regulador
+X3 vin_dc ctrl_low nhigh dk vg vdd            cs_desligamento
+.ends

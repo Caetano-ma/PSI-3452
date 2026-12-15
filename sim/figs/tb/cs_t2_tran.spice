@@ -1,0 +1,18 @@
+* Teste 2d: cs_regulador, partida: VS sobe 0 -> 3,7 V em 10 us (t = 0,1 ms)
+.lib "C:/Users/caean/EDA/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+.include "../../blocos/coldstart_blocos.spice"
+VS vs 0 PWL(0 0 0.1m 0 0.11m 3.7)
+VDK dk 0 0
+X2 vs vg dk vdd cs_regulador
+RL vdd 0 12meg
+CL vdd 0 10p
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+tran 0.2u 1m
+let is = -i(VS)
+wrdata ../dados/cs_t2d.txt v(vs) v(vg) v(vdd) is
+quit
+.endc
+.end

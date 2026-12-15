@@ -1,0 +1,22 @@
+* Pos-layout P3 (IHP): partida a frio, VBAT = 0, CTRL = 0, TRIGGER 0 -> 3,3 V
+* em rampa de 10u comecando em t = 0,1 ms
+.lib cornerMOShv.lib mos_tt
+.lib cornerRES.lib res_typ
+.include resistors_mod.lib
+.include sg13g2_esd.lib
+.include ../blocos/cold_start_ihp.spice
+VTRG trigger 0 PWL(0 0 0.1m 0 {0.1m+10u} 3.3)
+VIN vin_dc 0 0.6
+X1 0 trigger 0 0 vin_dc vdd cold_start
+RL vdd 0 12meg
+CL vdd 0 10p
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7 method=gear
+tran 0.1u 1m
+let it = -i(VTRG)
+wrdata ../dados/ihp_p3_10u.txt v(trigger) v(x1.vs) v(x1.vg) v(vdd) it
+quit
+.endc
+.end

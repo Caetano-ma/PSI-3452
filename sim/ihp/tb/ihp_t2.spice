@@ -1,0 +1,28 @@
+* Teste 2 (IHP): cs_regulador. VS forcado; dk em 0 V por fonte (amperimetro)
+.lib cornerMOShv.lib mos_tt
+.lib cornerRES.lib res_typ
+.include resistors_mod.lib
+.include ../blocos/cs_regulador_ihp.spice
+VS vs 0 3.7
+VDK dk 0 0
+X2 vs vg dk vdd cs_regulador
+RL vdd 0 12meg
+ILD vdd 0 0
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+dc VS 0 4.5 0.01
+let is = -i(VS)
+let idk = i(VDK)
+wrdata ../dados/ihp_t2a.txt v(vdd) v(vg) is idk
+dc temp -20 85 1
+let is = -i(VS)
+let idk = i(VDK)
+wrdata ../dados/ihp_t2c.txt v(vdd) v(vg) is idk
+alter RL = 1e15
+dc ILD 0.01u 20u 0.01u
+wrdata ../dados/ihp_t2b.txt v(vdd) v(vg)
+quit
+.endc
+.end

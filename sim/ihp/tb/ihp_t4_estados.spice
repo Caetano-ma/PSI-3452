@@ -1,0 +1,25 @@
+* Teste 4e (IHP): modulo cold_start nos 4 estados de CTRL + escuro (TRIGGER = 3,3 V), 1 ms cada
+.lib cornerMOShv.lib mos_tt
+.lib cornerRES.lib res_typ
+.include resistors_mod.lib
+.include sg13g2_esd.lib
+.include ../blocos/cold_start_ihp.spice
+VBAT vbat 0 PWL(0 3.7 1m 3.7 1.01m 2.8 2m 2.8 2.01m 4.3 3m 4.3 3.01m 0 4m 0 4.01m 3.7 5m 3.7)
+VL ctrl_low 0 PWL(0 3.7 1m 3.7 1.01m 0 2m 0 2.01m 4.3 3m 4.3 3.01m 0 4m 0 4.01m 3.7 5m 3.7)
+VH ctrl_high 0 PWL(0 3.7 1m 3.7 1.01m 2.8 2m 2.8 2.01m 0 3m 0 3.01m 0 4m 0 4.01m 3.7 5m 3.7)
+VTRG trigger 0 3.3
+VIN vin_dc 0 PWL(0 0.6 4m 0.6 4.01m 0 5m 0)
+X1 vbat trigger ctrl_low ctrl_high vin_dc vdd cold_start
+RL vdd 0 12meg
+CL vdd 0 10p
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7 method=gear
+tran 1u 5m
+let ib = -i(VBAT)
+let it = -i(VTRG)
+wrdata ../dados/ihp_t4e.txt v(vbat) v(ctrl_low) v(ctrl_high) v(vin_dc) v(x1.vs) v(vdd) ib it
+quit
+.endc
+.end

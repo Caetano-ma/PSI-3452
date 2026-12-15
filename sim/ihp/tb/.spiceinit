@@ -1,0 +1,5 @@
+* ngspice + IHP SG13G2 (IHP-Open-PDK) -- modelo PSP103 via OSDI (o psp103.osdi vem com o ngspice 47)
+setcs sourcepath = ( $sourcepath C:/Users/caean/EDA/pdk/ihp/ihp-sg13g2/libs.tech/ngspice/models )
+osdi 'C:/Users/caean/EDA/Spice64/lib/ngspice/psp103.osdi'
+osdi 'C:/Users/caean/EDA/Spice64/lib/ngspice/r3_cmc.osdi'
+set num_threads=4

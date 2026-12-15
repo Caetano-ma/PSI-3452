@@ -1,0 +1,24 @@
+* Pos-layout P1 (IHP): DC, estado 0-0, VBAT 0 -> 4,5 V em -20 / 27 / 85 C
+.lib cornerMOShv.lib mos_tt
+.lib cornerRES.lib res_typ
+.include resistors_mod.lib
+.include sg13g2_esd.lib
+.include ../blocos/cold_start_ihp.spice
+VBAT vbat 0 3.7
+VTRG trigger 0 0
+VIN vin_dc 0 0.6
+X1 vbat trigger vbat vbat vin_dc vdd cold_start
+RL vdd 0 12meg
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+foreach t -20 27 85
+ option temp = $t
+ dc VBAT 0 4.5 0.01
+ let ib = -i(VBAT)
+ wrdata ../dados/ihp_p1_{$t}.txt v(vdd) ib v(x1.vs)
+end
+quit
+.endc
+.end

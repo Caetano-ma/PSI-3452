@@ -14,12 +14,13 @@ RAIZ = os.path.abspath(os.path.join(BASE, '..', '..'))
 
 PASTAS = {
     'cs':    '1_cold_start',
+    'csv':   '1_cold_start/validacao',
     'osc':   '2_oscilador',
     'ref':   '3_referencia_de_tensao',
     'comp':  '4_comparador',
     'thr':   '5_battery_threshold_control',
     'boost': '6_boost',
-    'int':   'integração',
+    'int':   '7_integracao',
 }
 
 

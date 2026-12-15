@@ -29,81 +29,10 @@ def faixa_estados(ax, regioes):
 
 # =================================================================== Cold-Start
 def cold_start():
-    print('Cold-Start')
-    L = ler('cs_linha.txt'); Cg = ler('cs_carga.txt'); T = ler('cs_temp.txt')
-    fig, ax = plt.subplots(1, 3, figsize=(13, 4))
-    a = ax[0]
-    mk = L['_x'] >= 1.2
-    L = {k: v[mk] for k, v in L.items()}
-    a.plot(L['_x'], L['v(vdd)'], color=C[0], lw=2, label='VDD')
-    a.plot(L['_x'], L['v(x1.vg)'], color=C[3], lw=1.2, ls='--', label='VG (pilha de diodos)')
-    a.plot(L['_x'], L['v(x1.vs)'], color=C[5], lw=1, ls=':', label='VS (fonte selecionada)')
-    a.set_ylim(0, 4.8)
-    a.set(xlabel='VBAT (V)', ylabel='tensão (V)', title='Regulação de linha (carga 2 µA)')
-    a.axvspan(2.9, 4.4, color=C[2], alpha=0.08)
-    a.text(3.65, 0.2, 'faixa útil da bateria', ha='center', fontsize=8, color=C[2])
-    a.legend(loc='upper left')
-    a2 = a.twinx(); a2.grid(False)
-    a2.plot(L['_x'], L['ib'] * uA, color=C[1], lw=0.8, alpha=0.6)
-    a2.set_ylabel('corrente de VBAT (µA)', color=C[1]); a2.set_ylim(0, 6)
-    a = ax[1]
-    a.plot(Cg['_x'] * uA, Cg['v(vdd)'], color=C[0], lw=2)
-    a.set(xlabel='corrente de carga em VDD (µA)', ylabel='VDD (V)', title='Regulação de carga (VBAT = 3,7 V)')
-    a.axvline(0.123, color=C[3], ls='--', lw=1)
-    a.text(0.7, Cg['v(vdd)'].min() + 0.01, '← consumo do\n    oscilador (~0,12 µA)', fontsize=8, color=C[3])
-    a = ax[2]
-    a.plot(T['_x'], T['v(vdd)'], color=C[0], lw=2)
-    a.axvspan(0, 60, color=C[2], alpha=0.08)
-    a.set(xlabel='temperatura (°C)', ylabel='VDD (V)', title='VDD × temperatura (VBAT = 3,7 V)')
-    salvar(fig, 'cs', 'regulacao_linha_carga_temperatura.png')
-
-    E = ler('cs_estados.txt'); t = E['_x'] * ms
-    reg = [(0, 1, '0-0  normal\n(regula de VBAT)', C[2]), (1, 2, '1-0  VBAT < T_D\n(regula do TRIGGER)', C[3]),
-           (2, 3, '0-1  VBAT > T_U\n(VDD desligado)', C[1]), (3, 4, '1-1  power-on\n(regula do TRIGGER)', C[0]),
-           (4, 5, '0-0 no ESCURO\n(VIN_DC = 0: VDD desl.)', C[5])]
-    fig, ax = plt.subplots(3, 1, figsize=(11, 8.5), sharex=True)
-    a = ax[0]
-    a.plot(t, E['v(vbat)'], color='k', lw=1.6, label='VBAT')
-    a.plot(t, E['v(ctrl_low)'], color=C[1], lw=1.4, ls='--', label='CTRL_LOW')
-    a.plot(t, E['v(ctrl_high)'], color=C[4], lw=1.4, ls=':', label='CTRL_HIGH')
-    a.axhline(3.3, color=C[3], lw=1, alpha=0.8, label='TRIGGER = 3,3 V')
-    a.plot(t, E['v(vin_dc)'], color=C[2], lw=1.2, ls='-.', label='VIN_DC (luz)')
-    a.set_ylabel('V'); a.legend(loc='center right', ncol=2, fontsize=8); a.set_ylim(-0.3, 5)
-    faixa_estados(a, reg)
-    a = ax[1]
-    a.plot(t, E['v(x1.vs)'], color=C[5], lw=1.2, label='VS (fonte selecionada)')
-    a.plot(t, E['v(vdd)'], color=C[0], lw=2, label='VDD → oscilador')
-    a.set_ylabel('V'); a.legend(loc='center right', fontsize=8)
-    for (t0, t1, _, cor) in reg:
-        a.axvspan(t0, t1, color=cor, alpha=0.10, lw=0)
-    a = ax[2]
-    a.plot(t, E['ibat'] * uA, color='k', lw=1.4, label='corrente de VBAT')
-    a.plot(t, E['itrg'] * uA, color=C[3], lw=1.4, ls='--', label='corrente do TRIGGER')
-    a.set(ylabel='µA', xlabel='tempo (ms)'); a.legend(loc='center right', fontsize=8)
-    a.set_ylim(-0.5, 4)
-    m01 = (t > 2.4) & (t < 2.95); m00e = (t > 4.4) & (t < 4.95)
-    a.text(2.5, 2.4, f'{1e9*E["ibat"][m01].mean():.0f} nA', ha='center', fontsize=9, color=C[1])
-    a.text(4.5, 2.4, f'{1e9*E["ibat"][m00e].mean():.0f} nA', ha='center', fontsize=9, color=C[5])
-    for (t0, t1, _, cor) in reg:
-        a.axvspan(t0, t1, color=cor, alpha=0.10, lw=0)
-    fig.suptitle('Cold-Start (v2): os 4 estados de CTRL_LOW / CTRL_HIGH + escuro (carga 15 MΩ ≈ oscilador)', fontweight='bold')
-    salvar(fig, 'cs', 'estados_de_controle.png')
-
-    D = ler('cs_luz.txt')
-    fig, ax = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
-    ax[0].plot(D['_x'], D['v(vdd)'], color=C[0], lw=2, label='VDD')
-    ax[0].plot(D['_x'], D['v(x1.dk)'], color=C[1], lw=1.4, ls='--', label='dk (alto = escuro)')
-    lim = D['_x'][np.argmax(D['v(vdd)'] > 0.9)]
-    ax[0].axvline(lim, color='#999', ls=':', lw=1)
-    ax[0].text(lim + 0.01, 2.6, f'limiar ≈ {lim:.2f} V', fontsize=9)
-    ax[0].set(ylabel='V', title='Detector de escuro (v2): VDD só liga com luz na célula (VBAT = 3,7 V, estado 0-0)')
-    ax[0].legend(fontsize=8, loc='center right')
-    ax[1].plot(D['_x'], D['ib'] * nA, color='k', lw=1.6)
-    ax[1].set(xlabel='VIN_DC (V)', ylabel='corrente de VBAT (nA)', yscale='log',
-              title='Consumo da bateria: dezenas de nA no escuro; com luz, o regulador alimenta a carga (0,15 µA)')
-    ax[1].axvspan(0.45, 0.68, color=C[2], alpha=0.08)
-    ax[1].text(0.565, ax[1].get_ylim()[0] * 1.5, 'faixa de operação com luz', ha='center', fontsize=8, color=C[2])
-    salvar(fig, 'cs', 'detector_de_escuro.png')
+    """Cold-Start: os graficos ficam em 1_cold_start/validacao (graficos_cs_testes.py)."""
+    import graficos_cs_testes as v
+    print('Cold-Start (testes 1-4)')
+    v.todos()
 
 
 # =================================================================== Oscilador
@@ -200,7 +129,7 @@ def referencia():
     ax.set(xlabel='temperatura (°C)', ylabel='VREF (mV)', title='VREF × temperatura (VBAT = 3,7 V)')
     salvar(fig, 'ref', 'vref_vs_temperatura.png')
 
-    # varredura de geometria (resultados da exploracao inicial, ver sim/03_referencia/sweep)
+    # varredura de geometria (resultados da exploracao inicial, netlists em sim/figs/tb/ref_geometria)
     temps = [-20, 0, 27, 60, 85]
     cfgs = {
         'M1 10/4, M2 2/2':   [173.4, 193.0, 204.9, 213.8, 219.6],

@@ -1,0 +1,33 @@
+* Teste 3: cs_desligamento (blocos F + G) com o cs_regulador (ja validado no
+* teste 2) fornecendo VG, VDD e dk. VS = 3,7 V; CTRL_LOW e nhigh por fontes.
+.lib "C:/Users/caean/EDA/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+.include "../../blocos/coldstart_blocos.spice"
+VS vs 0 3.7
+VIN vin_dc 0 0.6
+VCL ctrl_low 0 3.7
+VNH nhigh 0 0
+X2 vs vg dk vdd cs_regulador
+X3 vin_dc ctrl_low nhigh dk vg vdd cs_desligamento
+RL vdd 0 12meg
+.control
+set wr_singlescale
+set wr_vecnames
+option numdgt=7
+* 3a: limiar do detector de escuro em 3 temperaturas (estado normal)
+foreach t -20 27 85
+ option temp = $t
+ dc VIN 0 0.8 0.002
+ let is = -i(VS)
+ wrdata ../dados/cs_t3a_{$t}.txt v(vdd) v(dk) v(vg) is
+end
+option temp = 27
+* 3b: tabela-verdade CTRL_LOW x nhigh com luz (VIN_DC = 0,6 V)
+foreach c 0 3.7
+ alter VCL dc = $c
+ dc VNH 0 3.7 3.7
+ let is = -i(VS)
+ wrdata ../dados/cs_t3b_cl{$c}.txt v(vdd) v(vg) is
+end
+quit
+.endc
+.end
