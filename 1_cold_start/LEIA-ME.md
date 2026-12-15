@@ -1,5 +1,7 @@
 # Cold-Start (v2: seleção de fonte + regulador + detector de escuro)
 
+**Relatório do módulo:** [`relatorio.md`](relatorio.md), também em [Word](relatorio_cold_start.docx) e [PDF](relatorio_cold_start.pdf).
+
 - `esquematico_blocos.png`: o circuito em nível de transistor, dividido em 3 células:
   - `cs_selecao` (blocos A + B): as chaves do TRIGGER e do VBAT;
   - `cs_regulador` (C + D + E): a fonte de nA (beta-multiplier com partida) espelhada, a pilha de 3 diodos e o seguidor de fonte;
