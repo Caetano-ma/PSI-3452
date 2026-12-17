@@ -30,7 +30,13 @@ Carregador de célula fotovoltaica em CMOS, IHP SG13G2 (130 nm), dispositivos de
 
 **Caminho do sinal.** O seletor de fonte liga a rede interna VS à bateria ou ao TRIGGER. A partir de VS, uma fonte de corrente de ~20 nA alimenta uma pilha de diodos, que fixa a tensão VG ≈ 2,5 V; um seguidor de fonte copia VG para a saída, VDD = VG − 0,86 V. Para desligar, os blocos Desliga e Escuro puxam VG e VDD para 0 V. A mesma fonte de nA fornece a corrente DK usada pelo detector de escuro.
 
-![Figura 1: esquemático do Cold-Start em blocos](esquematico_blocos.png)
+**Esquemáticos.** O circuito foi dividido em 3 células, uma por teste, e cada célula em blocos (A a G). As células se ligam pelos nomes das redes (VS, VG, DK, VDD, NHIGH).
+
+![Figura 1: célula 1, seleção de fonte: inversores dos controles (A) e chaves da bateria e do TRIGGER (B); saída VS](relatorio_figs/esq_celula1.png)
+
+![Figura 2: célula 2, regulador: fonte de nA com β-multiplier e partida (C), pilha de diodos que fixa VG (D) e seguidor que gera VDD (E)](relatorio_figs/esq_celula2.png)
+
+![Figura 3: célula 3, desligamento: chaves do estado 0-1 (F) e detector de escuro (G), que puxam VG e VDD para 0 V](relatorio_figs/esq_celula3.png)
 
 | Bloco (célula) | Transistores (W/L em µm) | Função |
 |---|---|---|
@@ -65,7 +71,7 @@ Carregador de célula fotovoltaica em CMOS, IHP SG13G2 (130 nm), dispositivos de
 
 ### Teste 1: seleção de fonte (de onde vem VS)
 
-**O que testa:** se as chaves XSB (bateria) e XST (TRIGGER, pelo diodo) ligam VS à fonte certa em cada estado de CTRL_LOW/CTRL_HIGH, sem corrente reversa entre a bateria e o TRIGGER.
+**O que testa:** se as chaves XSB (bateria) e XST (TRIGGER, pelo diodo) ligam VS à fonte certa em cada estado de CTRL_LOW/CTRL_HIGH, sem corrente reversa entre a bateria e o TRIGGER. Circuito na Figura 1.
 
 | Caso | Análise | Resultado no Virtuoso |
 |---|---|---|
@@ -74,11 +80,11 @@ Carregador de célula fotovoltaica em CMOS, IHP SG13G2 (130 nm), dispositivos de
 | 1c: só TRIGGER | DC de TRIGGER | VS = TRIGGER − 0,63 V (queda do diodo) |
 | 1d: troca de estados | Transiente de 4 ms, 1 ms por estado | Os 4 estados corretos, sem corrente reversa |
 
-![Figura 2: teste 1d no Virtuoso: VS e as correntes da bateria e do TRIGGER nos 4 estados de CTRL_LOW/CTRL_HIGH](relatorio_figs/t1_1d.png)
+![Figura 4: teste 1d no Virtuoso: VS e as correntes da bateria e do TRIGGER nos 4 estados de CTRL_LOW/CTRL_HIGH](relatorio_figs/t1_1d.png)
 
 ### Teste 2: regulador (de VS para VDD)
 
-**O que testa:** se a fonte de nA, a pilha e o seguidor transformam VS em um VDD estável, com pouco consumo, e se o regulador parte sozinho.
+**O que testa:** se a fonte de nA, a pilha e o seguidor transformam VS em um VDD estável, com pouco consumo, e se o regulador parte sozinho. Circuito na Figura 2.
 
 | Caso | Análise | Resultado no Virtuoso | Gabarito |
 |---|---|---|---|
@@ -87,11 +93,11 @@ Carregador de célula fotovoltaica em CMOS, IHP SG13G2 (130 nm), dispositivos de
 | 2c: temperatura | −20 → 85 °C | VDD varia 70 mV | 69 mV |
 | 2d: partida | Degrau de VS em 10 µs | VDD a 90 % ~16 µs após o degrau, sem sobressinal | 15 µs |
 
-![Figura 3: teste 2a no Virtuoso: VDD, VG, I(VS) e I(DK) em função de VS](relatorio_figs/t2_2a.png)
+![Figura 5: teste 2a no Virtuoso: VDD, VG, I(VS) e I(DK) em função de VS](relatorio_figs/t2_2a.png)
 
 ### Teste 3: desligamento (quando VDD desliga)
 
-**O que testa:** o detector de escuro (VDD desliga quando VIN_DC, a tensão da célula, fica baixa) e o desligamento no estado 0-1 (bateria cheia), que é um AND de CTRL_LOW e NHIGH.
+**O que testa:** o detector de escuro (VDD desliga quando VIN_DC, a tensão da célula, fica baixa) e o desligamento no estado 0-1 (bateria cheia), que é um AND de CTRL_LOW e NHIGH. Circuito na Figura 3.
 
 | Caso | Análise | Resultado no Virtuoso | Gabarito |
 |---|---|---|---|
@@ -99,15 +105,15 @@ Carregador de célula fotovoltaica em CMOS, IHP SG13G2 (130 nm), dispositivos de
 | 3b: estado 0-1 | DC de NHIGH com vários CTRL_LOW | VDD = 0 só com os dois altos; I(VS) = 57,6 nA | 57,9 nA |
 | 3c: transiente | Luz, escuro, luz, 0-1, luz | VDD = 1,66 / 0 / 1,66 / 0 / 1,66 V; desliga ~9,5 µs após o escuro | 11,4 µs |
 
-![Figura 4: teste 3a no Virtuoso (27 °C): VDD e I(VS) em função de VIN_DC; VDD cai a zero abaixo de ~0,355 V](relatorio_figs/t3_3a.png)
+![Figura 6: teste 3a no Virtuoso (27 °C): VDD e I(VS) em função de VIN_DC; VDD cai a zero abaixo de ~0,355 V](relatorio_figs/t3_3a.png)
 
-![Figura 5: teste 3c no Virtuoso: VIN_DC, NHIGH, VG, DK, VDD e I(VS) nos 5 trechos](relatorio_figs/t3_3c.png)
+![Figura 7: teste 3c no Virtuoso: VIN_DC, NHIGH, VG, DK, VDD e I(VS) nos 5 trechos](relatorio_figs/t3_3c.png)
 
 ### Teste 4: módulo completo
 
 **O que testa:** o módulo `cold_start_unit`, com as células ligadas, nas condições de uso: regulação, escuro, temperatura, bateria morta, os 5 estados de operação e a partida a frio. A bancada usa fontes ideais nos pinos e a mesma carga em VDD.
 
-![Figura 6: bancada do teste 4](relatorio_figs/bancada_4.png)
+![Figura 8: bancada do teste 4](relatorio_figs/bancada_4.png)
 
 | Caso | O que testa | Resultado no Virtuoso |
 |---|---|---|
@@ -140,11 +146,11 @@ Todos os casos bateram com o gabarito ngspice, com VDD 6–10 mV acima. Nos cinc
 | 4e: 5 estados | Se os estados e as trocas funcionam com os parasitas | Tabela do teste 4 | Patamares iguais (≤ 0,3 mV, ≤ 0,2 nA); religação em ~60–70 µs (antes ~25 µs) |
 | 4f: partida a frio | Se o β-multiplier parte com as capacitâncias reais dos nós | 90 % em ~186 µs; final 1,649 V | 90 % em ~194 µs; final ~1,65 V; sem sobressinal |
 
-![Figura 7: 4a, VDD e I(VBAT) em função de VBAT, antes e depois da extração (no pós-layout, VBAT também foi plotado)](relatorio_figs/pos_4a.png)
+![Figura 9: 4a, VDD e I(VBAT) em função de VBAT, antes e depois da extração (no pós-layout, VBAT também foi plotado)](relatorio_figs/pos_4a.png)
 
-![Figura 8: 4e, tensões nos 5 estados (0-0, 1-0, 0-1, 1-1 e escuro, 1 ms cada), antes e depois da extração](relatorio_figs/pos_4e.png)
+![Figura 10: 4e, tensões nos 5 estados (0-0, 1-0, 0-1, 1-1 e escuro, 1 ms cada), antes e depois da extração](relatorio_figs/pos_4e.png)
 
-![Figura 9: 4f, partida a frio com o TRIGGER em rampa de 0 a 3,3 V entre 0,1 e 0,2 ms, antes e depois da extração](relatorio_figs/pos_4f.png)
+![Figura 11: 4f, partida a frio com o TRIGGER em rampa de 0 a 3,3 V entre 0,1 e 0,2 ms, antes e depois da extração](relatorio_figs/pos_4f.png)
 
 **Conclusão:** o Cold-Start continua funcionando depois do layout. As capacitâncias parasitas só deixam as transições um pouco mais lentas, dentro dos critérios (religar em < 100 µs; partir sozinho). Como a extração foi desacoplada, o acoplamento de bordas rápidas entre redes não foi avaliado.
 
