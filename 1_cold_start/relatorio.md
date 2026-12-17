@@ -4,7 +4,31 @@ Carregador de célula fotovoltaica em CMOS, IHP SG13G2 (130 nm), dispositivos de
 
 ## 1. Módulo feito e referências
 
-**Função:** gerar o VDD interno (~1,65 V) que alimenta o resto do CI, a partir da bateria (VBAT) ou, com a bateria baixa ou morta, do pino TRIGGER. O módulo também desliga o VDD quando a bateria está cheia (estado 0-1) e quando falta luz na célula (VIN_DC baixo), para economizar a bateria.
+**Função.** O Cold-Start é a fonte de alimentação interna do CI. Ele gera o VDD (~1,65 V) que alimenta o oscilador; o oscilador comanda a chave do conversor boost que carrega a bateria. Assim, ligar ou desligar o VDD equivale a ligar ou desligar a carga da bateria. O módulo escolhe de onde tirar energia (bateria ou pino TRIGGER) e desliga o VDD quando não faz sentido carregar: com a bateria cheia ou sem luz na célula.
+
+**Entradas e saída:**
+
+| Pino | Tipo | Vem de / vai para | Faixa | Papel no Cold-Start |
+|---|---|---|---|---|
+| VBAT | Entrada (alimentação) | Bateria Li-ion | 0 a 4,2 V | Fonte normal de energia |
+| TRIGGER | Entrada (alimentação) | Fonte externa de partida | 3,3 V nos testes | Fonte alternativa, usada quando a bateria está baixa ou morta. Entra por um diodo, que impede que a bateria descarregue pelo pino |
+| CTRL_LOW | Entrada (controle, ativo em 0 V) | Battery Threshold Control | 0 V ou VBAT | Em 0 V indica bateria baixa: troca a fonte para o TRIGGER |
+| CTRL_HIGH | Entrada (controle, ativo em 0 V) | Battery Threshold Control | 0 V ou VBAT | Em 0 V indica bateria cheia: desliga o VDD (junto com CTRL_LOW inativo) |
+| VIN_DC | Entrada (sensor) | Célula fotovoltaica | 0,4 a 0,8 V com luz | Detector de escuro: abaixo de ~0,36 V, desliga o VDD |
+| GND | Referência | — | 0 V | Terra e corpo de todos os NMOS |
+| **VDD** | **Saída** | Oscilador | ~1,65 V, ou 0 V quando desligado | Alimentação regulada do resto do CI. Suporta ~1 µA com VDD > 1,6 V |
+
+**Estados de operação.** CTRL_LOW e CTRL_HIGH são ativos em nível baixo, então "1" significa o sinal em 0 V. Nos testes, o estado é escrito como CTRL_LOW-CTRL_HIGH:
+
+| Estado | Situação | Fonte de VS | VDD |
+|---|---|---|---|
+| 0-0 | Bateria normal | VBAT | Ligado (carrega a bateria) |
+| 1-0 | Bateria baixa | TRIGGER | Ligado |
+| 0-1 | Bateria cheia | VBAT | **Desligado** (a carga para; consumo de 62 nA) |
+| 1-1 | Bateria morta: o controle fica sem alimentação e os dois sinais vão a 0 V | TRIGGER | Ligado (partida do sistema) |
+| Escuro (qualquer estado) | VIN_DC < ~0,36 V | VBAT ou TRIGGER | **Desligado** (não há energia a colher; consumo de 53 nA) |
+
+**Caminho do sinal.** O seletor de fonte liga a rede interna VS à bateria ou ao TRIGGER. A partir de VS, uma fonte de corrente de ~20 nA alimenta uma pilha de diodos, que fixa a tensão VG ≈ 2,5 V; um seguidor de fonte copia VG para a saída, VDD = VG − 0,86 V. Para desligar, os blocos Desliga e Escuro puxam VG e VDD para 0 V. A mesma fonte de nA fornece a corrente DK usada pelo detector de escuro.
 
 ![Figura 1: esquemático do Cold-Start em blocos](esquematico_blocos.png)
 
