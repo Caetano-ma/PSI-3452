@@ -1,0 +1,12 @@
+simulator lang=spectre
+
+//Modelo aproximado do Schottky externo do Boost V2
+model dschottky diode \
+	is=2n \
+	n=1.05 \
+	rs=2 \
+	cjo=10p \
+	vj=0.4 \
+	m=0.5 \
+	bv=30 \
+	ibv=1u
